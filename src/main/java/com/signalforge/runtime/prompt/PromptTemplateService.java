@@ -2,6 +2,8 @@ package com.signalforge.runtime.prompt;
 
 import org.springframework.stereotype.Service;
 
+import java.util.Map;
+
 @Service
 public class PromptTemplateService {
 
@@ -13,5 +15,14 @@ public class PromptTemplateService {
 
     public String load(String promptName) {
         return promptRepository.load(promptName);
+    }
+
+    public String render(String promptName, Map<String, ?> values) {
+        String template = load(promptName);
+        String rendered = template;
+        for (Map.Entry<String, ?> entry : values.entrySet()) {
+            rendered = rendered.replace("{{" + entry.getKey() + "}}", String.valueOf(entry.getValue()));
+        }
+        return rendered;
     }
 }

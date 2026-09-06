@@ -1,0 +1,82 @@
+package com.signalforge.runtime.store.impl;
+
+import com.signalforge.runtime.store.AgentExecutionRecord;
+import com.signalforge.runtime.store.ExecutionStore;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+@Repository
+@ConditionalOnProperty(
+        name = "signalforge.execution-store",
+        havingValue = "jdbc")
+public class JdbcExecutionStore implements ExecutionStore {
+
+    private final JdbcTemplate jdbcTemplate;
+
+    public JdbcExecutionStore(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    @Override
+    public void save(AgentExecutionRecord execution) {
+        int updated = jdbcTemplate.update("""
+                        UPDATE agent_execution
+                        SET mission_id = ?,
+                            workflow_id = ?,
+                            stage = ?,
+                            agent_name = ?,
+                            model = ?,
+                            start_time = ?,
+                            end_time = ?,
+                            input_tokens = ?,
+                            output_tokens = ?,
+                            status = ?,
+                            error_message = ?
+                        WHERE execution_id = ?
+                        """,
+                execution.missionId().toString(),
+                execution.workflowId(),
+                execution.stage(),
+                execution.agentName(),
+                execution.model(),
+                execution.startTime(),
+                execution.endTime(),
+                execution.inputTokens(),
+                execution.outputTokens(),
+                execution.status().name(),
+                execution.error(),
+                execution.executionId().toString());
+
+        if (updated == 0) {
+            jdbcTemplate.update("""
+                            INSERT INTO agent_execution (
+                                execution_id,
+                                mission_id,
+                                workflow_id,
+                                stage,
+                                agent_name,
+                                model,
+                                start_time,
+                                end_time,
+                                input_tokens,
+                                output_tokens,
+                                status,
+                                error_message
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            """,
+                    execution.executionId().toString(),
+                    execution.missionId().toString(),
+                    execution.workflowId(),
+                    execution.stage(),
+                    execution.agentName(),
+                    execution.model(),
+                    execution.startTime(),
+                    execution.endTime(),
+                    execution.inputTokens(),
+                    execution.outputTokens(),
+                    execution.status().name(),
+                    execution.error());
+        }
+    }
+}

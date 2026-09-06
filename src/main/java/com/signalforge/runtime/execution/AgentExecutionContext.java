@@ -9,11 +9,30 @@ public record AgentExecutionContext(
         UUID missionId,
         UUID executionId,
         String agentType,
+        String input,
         Object mission,
         Object workflowExecution,
         Object memory,
         List<Object> documents,
         Map<String, Object> variables) {
+
+    /**
+     * Backward-compatible constructor for callers using the original context shape.
+     * New execution requests should use {@link #from(AgentExecutionRequest)} so input
+     * can be carried into prompt construction.
+     */
+    public AgentExecutionContext(
+            UUID missionId,
+            UUID executionId,
+            String agentType,
+            Object mission,
+            Object workflowExecution,
+            Object memory,
+            List<Object> documents,
+            Map<String, Object> variables) {
+        this(missionId, executionId, agentType, null, mission, workflowExecution,
+                memory, documents, variables);
+    }
 
     public AgentExecutionContext {
         documents = documents == null ? List.of() : List.copyOf(documents);
@@ -22,7 +41,13 @@ public record AgentExecutionContext(
 
     public static AgentExecutionContext from(AgentExecutionRequest request) {
         return new AgentExecutionContext(
-                request.missionId(), request.executionId(), request.agentType(),
-                null, null, null, List.of(), Map.of());
+                request.missionId(), request.executionId(), request.agentType(), request.input(),
+                null, null, null, List.of(), request.variables());
+    }
+
+    public AgentExecutionContext withMemory(Object loadedMemory) {
+        return new AgentExecutionContext(
+                missionId, executionId, agentType, input, mission, workflowExecution,
+                loadedMemory, documents, variables);
     }
 }
