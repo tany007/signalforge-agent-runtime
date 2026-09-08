@@ -5,4 +5,6 @@ public interface RuntimeTool {
     String name();
 
     String description();
+
+    ToolResult invoke(ToolRequest request);
 }
