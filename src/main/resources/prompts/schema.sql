@@ -12,3 +12,14 @@ CREATE TABLE IF NOT EXISTS agent_execution (
     status VARCHAR(32) NOT NULL,
     error_message VARCHAR(4000)
 );
+
+CREATE TABLE IF NOT EXISTS tool_execution (
+    tool_execution_id VARCHAR(36) PRIMARY KEY,
+    agent_execution_id VARCHAR(36) NOT NULL,
+    mission_id VARCHAR(36) NOT NULL,
+    tool_name VARCHAR(255) NOT NULL,
+    start_time TIMESTAMP WITH TIME ZONE NOT NULL,
+    end_time TIMESTAMP WITH TIME ZONE,
+    status VARCHAR(32) NOT NULL,
+    error_message VARCHAR(4000)
+);
