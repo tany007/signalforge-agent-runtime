@@ -1,6 +1,8 @@
 package com.signalforge.runtime.agents.research;
 
 import com.signalforge.runtime.execution.AgentExecutionContext;
+import com.signalforge.runtime.execution.AgentToolLoopService;
+import com.signalforge.runtime.llm.ChatModel;
 import com.signalforge.runtime.llm.ChatModelFactory;
 import com.signalforge.runtime.prompt.PromptTemplateService;
 import com.signalforge.runtime.registry.AgentDefinition;
@@ -16,14 +18,17 @@ public class ResearchAgentDefinition implements AgentDefinition {
     private final PromptTemplateService promptTemplateService;
     private final ChatModelFactory chatModelFactory;
     private final ToolRegistry toolRegistry;
+    private final AgentToolLoopService toolLoopService;
 
     public ResearchAgentDefinition(
             PromptTemplateService promptTemplateService,
             ChatModelFactory chatModelFactory,
-            ToolRegistry toolRegistry) {
+            ToolRegistry toolRegistry,
+            AgentToolLoopService toolLoopService) {
         this.promptTemplateService = promptTemplateService;
         this.chatModelFactory = chatModelFactory;
         this.toolRegistry = toolRegistry;
+        this.toolLoopService = toolLoopService;
     }
 
     @Override
@@ -49,7 +54,7 @@ public class ResearchAgentDefinition implements AgentDefinition {
                 "memory", String.valueOf(context.memory()),
                 "tools", tools.isBlank() ? "No tools registered." : tools));
         Object model = context.variables().get("model");
-        ChatModelFactory factory = chatModelFactory;
-        return factory.create(model instanceof String value ? value : null).complete(prompt);
+        ChatModel chatModel = chatModelFactory.create(model instanceof String value ? value : null);
+        return toolLoopService.execute(chatModel, prompt, context);
     }
 }

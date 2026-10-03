@@ -22,7 +22,7 @@ public class AgentController {
 
     @PostMapping("/execute")
     public ResponseEntity<AgentExecutionResponse> execute(
-            @Valid @RequestBody AgentExecutionRequest request) {
+            @RequestBody AgentExecutionRequest request) {
         AgentExecutionResult result = executionService.execute(request);
         return ResponseEntity.ok(AgentExecutionResponse.from(result));
     }
