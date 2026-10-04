@@ -1,8 +1,6 @@
 package com.signalforge.runtime.store;
 
 import com.signalforge.runtime.execution.ExecutionStatus;
-import com.signalforge.runtime.store.AgentExecutionRecord;
-import com.signalforge.runtime.store.ExecutionStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -17,12 +15,12 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 
 @SpringBootTest(properties = {
         "signalforge.execution-store=jdbc",
-        "spring.datasource.url=${POSTGRES_URL}",
-        "spring.datasource.username=${POSTGRES_USERNAME}",
-        "spring.datasource.password=${POSTGRES_PASSWORD}",
+        "spring.datasource.url=${POSTGRES_URL:}",
+        "spring.datasource.username=${POSTGRES_USERNAME:}",
+        "spring.datasource.password=${POSTGRES_PASSWORD:}",
         "spring.sql.init.mode=never"
 })
-@EnabledIfEnvironmentVariable(named = "POSTGRES_URL", matches = ".+")
+@EnabledIfEnvironmentVariable(named = "POSTGRES_URL", matches = "jdbc:.*")
 class JdbcExecutionStorePostgresIntegrationTests {
 
     @Autowired

@@ -1,9 +1,6 @@
 package com.signalforge.runtime.execution;
 
-import com.signalforge.runtime.llm.ChatModel;
-import com.signalforge.runtime.llm.ChatModelRequest;
-import com.signalforge.runtime.llm.ChatModelResponse;
-import com.signalforge.runtime.llm.ToolCall;
+import com.signalforge.runtime.llm.*;
 import com.signalforge.runtime.tools.ToolRegistry;
 import com.signalforge.runtime.tools.ToolRequest;
 import com.signalforge.runtime.tools.ToolResult;
@@ -11,6 +8,8 @@ import com.signalforge.runtime.tools.service.ToolExecutionService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -30,10 +29,13 @@ public class AgentToolLoopService {
     }
 
     public String execute(ChatModel model, String prompt, AgentExecutionContext context) {
-        String nextPrompt = prompt;
+        List<ChatMessage> messages = new ArrayList<>();
+        messages.add(ChatMessage.user(prompt));
+
+
         for (int iteration = 0; iteration < maxIterations; iteration++) {
             ChatModelResponse response = model.complete(
-                    new ChatModelRequest(nextPrompt, toolRegistry.descriptors()));
+                    new ChatModelRequest(messages, toolRegistry.descriptors()));
             if (!response.requestsTool()) {
                 return response.content();
             }
@@ -42,18 +44,17 @@ public class AgentToolLoopService {
             ToolResult result = toolExecutionService.execute(new ToolRequest(
                     UUID.randomUUID(), context.executionId(), context.missionId(),
                     call.name(), call.arguments()));
-            nextPrompt = appendToolResult(nextPrompt, call, result);
+            messages.add(ChatMessage.assistantToolCall(call));
+            messages.add(ChatMessage.toolResult(
+                    call.id() == null ? call.name() : call.id(), formatToolResult(result)));
         }
         throw new AgentExecutionException(
                 "Agent exceeded maximum tool-call iterations: " + maxIterations);
     }
 
-    private String appendToolResult(String prompt, ToolCall call, ToolResult result) {
-        String output = result.status().name() + ": "
+    private String formatToolResult(ToolResult result) {
+        return result.status().name() + ": "
                 + (result.status().name().equals("COMPLETED")
                 ? result.output() : result.error());
-        return prompt + "\n\nTool call: " + call.name()
-                + "\nTool result: " + output
-                + "\nContinue the task and return a final answer when ready.";
     }
 }

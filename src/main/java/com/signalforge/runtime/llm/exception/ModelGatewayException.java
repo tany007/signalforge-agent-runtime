@@ -1,4 +1,4 @@
-package com.signalforge.runtime.llm.Exception;
+package com.signalforge.runtime.llm.exception;
 
 import java.lang.RuntimeException;
 

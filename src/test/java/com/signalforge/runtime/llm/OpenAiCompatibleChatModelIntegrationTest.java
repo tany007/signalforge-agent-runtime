@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(properties = {
         "signalforge.llm.provider=openai-compatible",
         "signalforge.llm.base-url=${SIGNALFORGE_LLM_BASE_URL:https://api.openai.com/v1}",
-        "signalforge.llm.api-key=${SIGNALFORGE_LLM_API_KEY}",
+        "signalforge.llm.api-key=${SIGNALFORGE_LLM_API_KEY:}",
         "signalforge.llm.model=${SIGNALFORGE_LLM_MODEL:gpt-4o-mini}"
 })
 @EnabledIfEnvironmentVariable(named = "SIGNALFORGE_LLM_API_KEY", matches = ".+")

@@ -3,11 +3,8 @@ package com.signalforge.runtime.llm.impl;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.signalforge.runtime.llm.ChatModel;
-import com.signalforge.runtime.llm.ChatModelRequest;
-import com.signalforge.runtime.llm.ChatModelResponse;
-import com.signalforge.runtime.llm.Exception.ModelGatewayException;
-import com.signalforge.runtime.llm.ToolCall;
+import com.signalforge.runtime.llm.*;
+import com.signalforge.runtime.llm.exception.ModelGatewayException;
 import com.signalforge.runtime.tools.ToolDescriptor;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
@@ -53,10 +50,9 @@ public class OpenAiCompatibleChatModel implements ChatModel {
         try {
             Map<String, Object> body = new HashMap<>();
             body.put("model", model);
-            body.put("messages", List.of(Map.of(
-                    "role", "user",
-                    "content", request.prompt()
-            )));
+            body.put("messages", request.messages().stream()
+                    .map(this::toProviderMessage)
+                    .toList());
 
             List<ToolDescriptor> tools = request.tools();
             if (tools != null && !tools.isEmpty()) {
@@ -66,11 +62,7 @@ public class OpenAiCompatibleChatModel implements ChatModel {
                                 "function", Map.of(
                                         "name", d.name(),
                                         "description", d.description(),
-                                        "parameters", Map.of(
-                                                "type", "object",
-                                                "properties", Map.of(),
-                                                "additionalProperties", true
-                                        )
+                                        "parameters", d.parameters()
                                 )
                         ))
                         .toList();
@@ -103,7 +95,8 @@ public class OpenAiCompatibleChatModel implements ChatModel {
                 Map<String, Object> args = objectMapper.readValue(
                         argsString,
                         new TypeReference<Map<String, Object>>() {});
-                return ChatModelResponse.toolCall(new ToolCall(name, args));
+                String id = toolCalls.get(0).path("id").asText(null);
+                return ChatModelResponse.toolCall(new ToolCall(id, name, args));
             }
 
             // Otherwise parse final answer content
@@ -117,5 +110,30 @@ public class OpenAiCompatibleChatModel implements ChatModel {
         } catch (Exception e) {
             throw new ModelGatewayException("Could not parse chat model response", e);
         }
+    }
+
+    private Map<String, Object> toProviderMessage(ChatMessage message) {
+        if (message.toolCall() != null) {
+            ToolCall call = message.toolCall();
+            try {
+                return Map.of(
+                        "role", "assistant",
+                        "tool_calls", List.of(Map.of(
+                                "id", call.id() == null ? call.name() : call.id(),
+                                "type", "function",
+                                "function", Map.of(
+                                        "name", call.name(),
+                                        "arguments", objectMapper.writeValueAsString(call.arguments())))));
+            } catch (Exception exception) {
+                throw new ModelGatewayException("Could not serialize tool call", exception);
+            }
+        }
+        if ("tool".equals(message.role())) {
+            return Map.of(
+                    "role", "tool",
+                    "tool_call_id", message.toolCallId(),
+                    "content", message.content());
+        }
+        return Map.of("role", message.role(), "content", message.content());
     }
 }
