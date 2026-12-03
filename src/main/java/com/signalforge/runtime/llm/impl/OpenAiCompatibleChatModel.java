@@ -25,6 +25,13 @@ public class OpenAiCompatibleChatModel implements ChatModel {
             String baseUrl,
             String apiKey,
             String model) {
+        if (baseUrl == null || baseUrl.isBlank()) {
+            throw new IllegalArgumentException("baseUrl cannot be null or empty. Please set SIGNALFORGE_LLM_BASE_URL environment variable.");
+        }
+        if (!baseUrl.startsWith("http://") && !baseUrl.startsWith("https://")) {
+            throw new IllegalArgumentException("baseUrl must start with 'http://' or 'https://'. Got: " + baseUrl);
+        }
+
         this.client = restClientBuilder
                 .baseUrl(baseUrl)
                 .defaultHeader("Authorization", "Bearer " + apiKey)

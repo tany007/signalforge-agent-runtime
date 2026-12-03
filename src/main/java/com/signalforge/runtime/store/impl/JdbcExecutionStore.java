@@ -6,6 +6,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.sql.Timestamp;
+
 @Repository
 @ConditionalOnProperty(
         name = "signalforge.execution-store",
@@ -40,8 +42,8 @@ public class JdbcExecutionStore implements ExecutionStore {
                 execution.stage(),
                 execution.agentName(),
                 execution.model(),
-                execution.startTime(),
-                execution.endTime(),
+                Timestamp.from(execution.startTime()),
+                execution.endTime() != null ? Timestamp.from(execution.endTime()) : null,
                 execution.inputTokens(),
                 execution.outputTokens(),
                 execution.status().name(),
@@ -71,8 +73,8 @@ public class JdbcExecutionStore implements ExecutionStore {
                     execution.stage(),
                     execution.agentName(),
                     execution.model(),
-                    execution.startTime(),
-                    execution.endTime(),
+                    java.sql.Timestamp.from(execution.startTime()),
+                    execution.endTime() != null ? java.sql.Timestamp.from(execution.endTime()) : null,
                     execution.inputTokens(),
                     execution.outputTokens(),
                     execution.status().name(),
