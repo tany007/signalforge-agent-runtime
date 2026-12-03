@@ -6,6 +6,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.sql.Timestamp;
+
 @Repository
 @ConditionalOnProperty(
         name = "signalforge.execution-store",
@@ -20,19 +22,47 @@ public class JdbcToolExecutionStore implements ToolExecutionStore {
 
     @Override
     public void save(ToolExecutionRecord execution) {
-        jdbcTemplate.update("""
-                MERGE INTO tool_execution (
-                    tool_execution_id, agent_execution_id, mission_id, tool_name,
-                    start_time, end_time, status, error_message
-                ) KEY (tool_execution_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                execution.toolExecutionId().toString(),
+        int updated = jdbcTemplate.update("""
+                        UPDATE tool_execution
+                        SET agent_execution_id = ?,
+                            mission_id = ?,
+                            tool_name = ?,
+                            start_time = ?,
+                            end_time = ?,
+                            status = ?,
+                            error_message = ?
+                        WHERE tool_execution_id = ?
+                        """,
                 execution.agentExecutionId().toString(),
                 execution.missionId().toString(),
                 execution.toolName(),
-                execution.startTime(),
-                execution.endTime(),
+                Timestamp.from(execution.startTime()),
+                execution.endTime() != null ? Timestamp.from(execution.endTime()) : null,
                 execution.status().name(),
-                execution.error());
+                execution.error(),
+                execution.toolExecutionId().toString());
+
+        if (updated == 0) {
+            jdbcTemplate.update("""
+                            INSERT INTO tool_execution (
+                                tool_execution_id,
+                                agent_execution_id,
+                                mission_id,
+                                tool_name,
+                                start_time,
+                                end_time,
+                                status,
+                                error_message
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                            """,
+                    execution.toolExecutionId().toString(),
+                    execution.agentExecutionId().toString(),
+                    execution.missionId().toString(),
+                    execution.toolName(),
+                    Timestamp.from(execution.startTime()),
+                    execution.endTime() != null ? Timestamp.from(execution.endTime()) : null,
+                    execution.status().name(),
+                    execution.error());
+        }
     }
 }

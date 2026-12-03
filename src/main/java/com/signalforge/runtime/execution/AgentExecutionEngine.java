@@ -30,17 +30,30 @@ public class AgentExecutionEngine {
         AgentExecutionContext context = AgentExecutionContext.from(request);
         context = context.withMemory(memoryService.load(context));
         Instant startTime = Instant.now();
+        saveExecution(request, agent, startTime, null, ExecutionStatus.STARTED, null);
         try {
             String output = agent.execute(context);
-            executionStore.save(new AgentExecutionRecord(
-                    request.executionId(), request.missionId(), null, agent.stage().name(), agent.id(),
-                    null, startTime, Instant.now(), 0, 0, ExecutionStatus.COMPLETED, null));
+            memoryService.saveExecutionOutput(context, output);
+            saveExecution(request, agent, startTime, Instant.now(), ExecutionStatus.COMPLETED, null);
             return AgentExecutionResult.completed(request, output);
         } catch (RuntimeException exception) {
+            saveExecution(request, agent, startTime, Instant.now(), ExecutionStatus.FAILED, exception.getMessage());
             executionStore.save(new AgentExecutionRecord(
                     request.executionId(), request.missionId(), null, agent.stage().name(), agent.id(),
                     null, startTime, Instant.now(), 0, 0, ExecutionStatus.FAILED, exception.getMessage()));
             throw exception;
         }
+    }
+
+    private void saveExecution(
+            AgentExecutionRequest request,
+            AgentDefinition agent,
+            Instant startTime,
+            Instant endTime,
+            ExecutionStatus status,
+            String error) {
+        executionStore.save(new AgentExecutionRecord(
+                request.executionId(), request.missionId(), null, agent.stage().name(), agent.id(),
+                null, startTime, endTime, 0, 0, status, error));
     }
 }

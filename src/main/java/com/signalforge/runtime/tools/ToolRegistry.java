@@ -37,4 +37,10 @@ public class ToolRegistry {
                 .map(tool -> tool.name() + ": " + tool.description())
                 .collect(Collectors.joining("\n"));
     }
+
+    public List<ToolDescriptor> descriptors() {
+        return tools.stream()
+                .map(tool -> new ToolDescriptor(tool.name(), tool.description()))
+                .toList();
+    }
 }
