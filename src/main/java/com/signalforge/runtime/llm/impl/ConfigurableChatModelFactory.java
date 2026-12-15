@@ -26,10 +26,10 @@ public class ConfigurableChatModelFactory implements ChatModelFactory {
             @Value("${signalforge.llm.model:gpt-4o-mini}") String defaultModel) {
         this.restClientBuilder = restClientBuilder;
         this.objectMapper = objectMapper;
-        this.provider = provider;
-        this.baseUrl = baseUrl;
-        this.apiKey = apiKey;
-        this.defaultModel = defaultModel;
+        this.provider = provider != null ? provider : "stub";
+        this.baseUrl = baseUrl != null ? baseUrl : "https://api.openai.com/v1";
+        this.apiKey = apiKey != null ? apiKey : "";
+        this.defaultModel = defaultModel != null ? defaultModel : "gpt-4o-mini";
     }
 
     @Override

@@ -60,4 +60,25 @@ class AgentExecutionApiTests {
                         .content(request))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void acceptsPlatformWorkflowStageSelector() throws Exception {
+        UUID missionId = UUID.randomUUID();
+        UUID executionId = UUID.randomUUID();
+        String request = """
+                {
+                  "missionId": "%s",
+                  "agentType": "RESEARCH",
+                  "executionId": "%s",
+                  "input": "platform contract check"
+                }
+                """.formatted(missionId, executionId);
+
+        mockMvc.perform(post("/agents/execute")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.agentType").value("RESEARCH"))
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+    }
 }

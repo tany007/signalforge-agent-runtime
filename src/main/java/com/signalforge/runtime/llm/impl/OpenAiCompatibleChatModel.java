@@ -3,8 +3,13 @@ package com.signalforge.runtime.llm.impl;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.signalforge.runtime.llm.*;
+import com.signalforge.runtime.llm.ChatModel;
+import com.signalforge.runtime.llm.ChatMessage;
+import com.signalforge.runtime.llm.ChatModelRequest;
+import com.signalforge.runtime.llm.ChatModelResponse;
 import com.signalforge.runtime.llm.exception.ModelGatewayException;
+import com.signalforge.runtime.llm.ToolCall;
+import com.signalforge.runtime.llm.ToolChoice;
 import com.signalforge.runtime.tools.ToolDescriptor;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
@@ -25,13 +30,6 @@ public class OpenAiCompatibleChatModel implements ChatModel {
             String baseUrl,
             String apiKey,
             String model) {
-        if (baseUrl == null || baseUrl.isBlank()) {
-            throw new IllegalArgumentException("baseUrl cannot be null or empty. Please set SIGNALFORGE_LLM_BASE_URL environment variable.");
-        }
-        if (!baseUrl.startsWith("http://") && !baseUrl.startsWith("https://")) {
-            throw new IllegalArgumentException("baseUrl must start with 'http://' or 'https://'. Got: " + baseUrl);
-        }
-
         this.client = restClientBuilder
                 .baseUrl(baseUrl)
                 .defaultHeader("Authorization", "Bearer " + apiKey)
@@ -58,7 +56,7 @@ public class OpenAiCompatibleChatModel implements ChatModel {
             Map<String, Object> body = new HashMap<>();
             body.put("model", model);
             body.put("messages", request.messages().stream()
-                    .map(this::toProviderMessage)
+                    .map(this::toOpenAiMessage)
                     .toList());
 
             List<ToolDescriptor> tools = request.tools();
@@ -69,12 +67,16 @@ public class OpenAiCompatibleChatModel implements ChatModel {
                                 "function", Map.of(
                                         "name", d.name(),
                                         "description", d.description(),
-                                        "parameters", d.parameters()
+                                        "parameters", Map.of(
+                                                "type", "object",
+                                                "properties", Map.of(),
+                                                "additionalProperties", true
+                                        )
                                 )
                         ))
                         .toList();
                 body.put("tools", toolDefs);
-                body.put("tool_choice", "auto");
+                body.put("tool_choice", toolChoiceValue(request.toolChoice()));
             }
 
             String raw = client.post()
@@ -94,16 +96,16 @@ public class OpenAiCompatibleChatModel implements ChatModel {
             JsonNode toolCalls = message.get("tool_calls");
             if (toolCalls != null && toolCalls.isArray() && toolCalls.size() > 0) {
                 JsonNode function = toolCalls.get(0).path("function");
+                String toolCallId = toolCalls.get(0).path("id").asText(null);
                 String name = function.path("name").asText(null);
                 String argsString = function.path("arguments").asText("{}");
-                if (name == null || name.isBlank()) {
-                    throw new ModelGatewayException("tool_calls present but function.name missing");
+                if (toolCallId == null || toolCallId.isBlank() || name == null || name.isBlank()) {
+                    throw new ModelGatewayException("tool_calls present but id or function.name missing");
                 }
                 Map<String, Object> args = objectMapper.readValue(
                         argsString,
                         new TypeReference<Map<String, Object>>() {});
-                String id = toolCalls.get(0).path("id").asText(null);
-                return ChatModelResponse.toolCall(new ToolCall(id, name, args));
+                return ChatModelResponse.toolCall(new ToolCall(toolCallId, name, args));
             }
 
             // Otherwise parse final answer content
@@ -119,28 +121,38 @@ public class OpenAiCompatibleChatModel implements ChatModel {
         }
     }
 
-    private Map<String, Object> toProviderMessage(ChatMessage message) {
-        if (message.toolCall() != null) {
-            ToolCall call = message.toolCall();
-            try {
-                return Map.of(
-                        "role", "assistant",
-                        "tool_calls", List.of(Map.of(
-                                "id", call.id() == null ? call.name() : call.id(),
-                                "type", "function",
-                                "function", Map.of(
-                                        "name", call.name(),
-                                        "arguments", objectMapper.writeValueAsString(call.arguments())))));
-            } catch (Exception exception) {
-                throw new ModelGatewayException("Could not serialize tool call", exception);
-            }
-        }
-        if ("tool".equals(message.role())) {
-            return Map.of(
+    private Map<String, Object> toOpenAiMessage(ChatMessage message) {
+        return switch (message.role()) {
+            case "user" -> Map.of("role", "user", "content", message.content());
+            case "assistant" -> Map.of(
+                    "role", "assistant",
+                    "tool_calls", message.toolCalls().stream().map(this::toOpenAiToolCall).toList());
+            case "tool" -> Map.of(
                     "role", "tool",
                     "tool_call_id", message.toolCallId(),
                     "content", message.content());
+            default -> throw new ModelGatewayException("Unsupported chat message role: " + message.role());
+        };
+    }
+
+    private Map<String, Object> toOpenAiToolCall(ToolCall toolCall) {
+        return Map.of(
+                "id", toolCall.id(),
+                "type", "function",
+                "function", Map.of(
+                        "name", toolCall.name(),
+                        "arguments", writeArguments(toolCall.arguments())));
+    }
+
+    private String writeArguments(Map<String, Object> arguments) {
+        try {
+            return objectMapper.writeValueAsString(arguments);
+        } catch (Exception exception) {
+            throw new ModelGatewayException("Could not serialize tool call arguments", exception);
         }
-        return Map.of("role", message.role(), "content", message.content());
+    }
+
+    private String toolChoiceValue(ToolChoice toolChoice) {
+        return toolChoice == ToolChoice.REQUIRED ? "required" : "auto";
     }
 }
