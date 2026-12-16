@@ -2,7 +2,7 @@ package com.signalforge.runtime.registry;
 
 public enum WorkflowStage {
     RESEARCH,
-    FACTCHECK,
+    FACT_CHECK,
     WRITING,
     PUBLISHING
 }

@@ -2,15 +2,12 @@ package com.signalforge.runtime;
 
 import com.signalforge.runtime.execution.AgentExecutionContext;
 import com.signalforge.runtime.execution.AgentToolLoopService;
+import com.signalforge.runtime.llm.*;
 import com.signalforge.runtime.store.ToolExecutionRecord;
 import com.signalforge.runtime.store.ToolExecutionStore;
 import com.signalforge.runtime.tools.ToolRegistry;
 import com.signalforge.runtime.tools.impl.DocumentTool;
 import com.signalforge.runtime.tools.service.ToolExecutionService;
-import com.signalforge.runtime.llm.ChatModel;
-import com.signalforge.runtime.llm.ChatModelRequest;
-import com.signalforge.runtime.llm.ChatModelResponse;
-import com.signalforge.runtime.llm.ToolCall;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -38,7 +35,11 @@ class AgentToolLoopServiceTests {
 
         assertThat(output).isEqualTo("Final answer using document content.");
         assertThat(model.requests).hasSize(2);
-        assertThat(model.requests.get(1).prompt()).contains("SignalForge coordinates execution.");
+        assertThat(model.requests.get(1).messages())
+                .extracting(ChatMessage::role)
+                .containsExactly("user", "assistant", "tool");
+        assertThat(model.requests.get(1).messages().get(2).content())
+                .contains("SignalForge coordinates execution.");
         assertThat(store.records).singleElement();
     }
 

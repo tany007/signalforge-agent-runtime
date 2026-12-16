@@ -24,7 +24,7 @@ public class JdbcExecutionStore implements ExecutionStore {
     public void save(AgentExecutionRecord execution) {
         int updated = jdbcTemplate.update("""
                         UPDATE agent_execution
-                        SET mission_id = ?,
+                        SET mission_id = ?::uuid,
                             workflow_id = ?,
                             stage = ?,
                             agent_name = ?,
@@ -35,7 +35,7 @@ public class JdbcExecutionStore implements ExecutionStore {
                             output_tokens = ?,
                             status = ?,
                             error_message = ?
-                        WHERE execution_id = ?
+                        WHERE execution_id = ?::uuid
                         """,
                 execution.missionId().toString(),
                 execution.workflowId(),
@@ -65,7 +65,7 @@ public class JdbcExecutionStore implements ExecutionStore {
                                 output_tokens,
                                 status,
                                 error_message
-                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            ) VALUES (?::uuid, ?::uuid, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                             """,
                     execution.executionId().toString(),
                     execution.missionId().toString(),

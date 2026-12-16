@@ -24,14 +24,14 @@ public class JdbcToolExecutionStore implements ToolExecutionStore {
     public void save(ToolExecutionRecord execution) {
         int updated = jdbcTemplate.update("""
                         UPDATE tool_execution
-                        SET agent_execution_id = ?,
-                            mission_id = ?,
+                        SET agent_execution_id = ?::uuid,
+                            mission_id = ?::uuid,
                             tool_name = ?,
                             start_time = ?,
                             end_time = ?,
                             status = ?,
-                            error_message = ?
-                        WHERE tool_execution_id = ?
+                            error = ?
+                        WHERE tool_execution_id = ?::uuid
                         """,
                 execution.agentExecutionId().toString(),
                 execution.missionId().toString(),
@@ -52,8 +52,8 @@ public class JdbcToolExecutionStore implements ToolExecutionStore {
                                 start_time,
                                 end_time,
                                 status,
-                                error_message
-                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                                error
+                            ) VALUES (?::uuid, ?::uuid, ?::uuid, ?, ?, ?, ?, ?)
                             """,
                     execution.toolExecutionId().toString(),
                     execution.agentExecutionId().toString(),
