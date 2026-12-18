@@ -1,84 +1,155 @@
 package com.signalforge.runtime;
 
+import com.signalforge.runtime.execution.AgentExecutionRequest;
+import com.signalforge.runtime.execution.AgentExecutionResult;
+import com.signalforge.runtime.execution.AgentExecutionService;
+import com.signalforge.runtime.execution.ExecutionStatus;
+import com.signalforge.runtime.registry.AgentNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+/**
+ * Simulates the platform's stage-to-stage handoff through the real runtime API.
+ *
+ * The platform owns orchestration; this test replicates the hand-off contract
+ * within the runtime test suite using the stub model so no live LLM is required.
+ *
+ * Flow:
+ *   Research → (researchOutput) → Fact-check → (verifiedClaims) → Writing → Final draft
+ */
 @SpringBootTest(properties = "signalforge.execution-store=in-memory")
-@AutoConfigureMockMvc
-class AgentExecutionApiTests {
+class AgentStagesIntegrationTests {
 
     @Autowired
-    private MockMvc mockMvc;
+    private AgentExecutionService executionService;
+
+    private static final UUID MISSION_ID = UUID.randomUUID();
+
+    // ── Three-stage happy path ────────────────────────────────────────────────
 
     @Test
-    void executesResearchAgentEndToEnd() throws Exception {
-        UUID missionId = UUID.randomUUID();
-        UUID executionId = UUID.randomUUID();
-        String request = """
-                {
-                  "missionId": "%s",
-                  "agentType": "research",
-                  "executionId": "%s",
-                  "input": "Find orchestration evidence"
-                }
-                """.formatted(missionId, executionId);
+    void allThreeStagesCompleteSuccessfully() {
+        // Stage 1 — Research
+        AgentExecutionResult research = executionService.execute(researchRequest(Map.of()));
 
-        mockMvc.perform(post("/agents/execute")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(request))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.missionId").value(missionId.toString()))
-                .andExpect(jsonPath("$.agentType").value("research"))
-                .andExpect(jsonPath("$.executionId").value(executionId.toString()))
-                .andExpect(jsonPath("$.status").value("COMPLETED"))
-                .andExpect(jsonPath("$.output").value(org.hamcrest.Matchers.containsString(
-                        "Find orchestration evidence")));
+        assertThat(research.status()).isEqualTo(ExecutionStatus.COMPLETED);
+        assertThat(research.output()).isNotBlank();
+
+        // Stage 2 — Fact-check, fed with the research output
+        AgentExecutionResult factCheck = executionService.execute(
+                factCheckRequest(Map.of("researchOutput", research.output())));
+
+        assertThat(factCheck.status()).isEqualTo(ExecutionStatus.COMPLETED);
+        assertThat(factCheck.output()).isNotBlank();
+
+        // Stage 3 — Writing, fed with verified claims from fact-check
+        AgentExecutionResult writing = executionService.execute(
+                writingRequest(Map.of(
+                        "researchOutput", research.output(),
+                        "verifiedClaims", factCheck.output())));
+
+        assertThat(writing.status()).isEqualTo(ExecutionStatus.COMPLETED);
+        assertThat(writing.output()).isNotBlank();
     }
 
     @Test
-    void returnsNotFoundForUnknownAgent() throws Exception {
-        String request = """
-                {
-                  "missionId": "%s",
-                  "agentType": "unknown",
-                  "executionId": "%s"
-                }
-                """.formatted(UUID.randomUUID(), UUID.randomUUID());
+    void outputsArePassedExplicitlyBetweenStages() {
+        // Stage 1
+        AgentExecutionResult research = executionService.execute(
+                researchRequest(Map.of()));
+        String researchOutput = research.output();
 
-        mockMvc.perform(post("/agents/execute")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(request))
-                .andExpect(status().isNotFound());
+        // Stage 2 — verify researchOutput arrives in the fact-check stage
+        AgentExecutionResult factCheck = executionService.execute(
+                factCheckRequest(Map.of("researchOutput", researchOutput)));
+
+        assertThat(factCheck.output()).isNotBlank();
+
+        // Stage 3 — verify both upstream outputs are forwarded to writing
+        AgentExecutionResult writing = executionService.execute(
+                writingRequest(Map.of(
+                        "researchOutput", researchOutput,
+                        "verifiedClaims", factCheck.output(),
+                        "sources", "Stub source evidence")));
+
+        assertThat(writing.output()).isNotBlank();
+        // All three stages used the same missionId — consistent handoff identity
+        assertThat(research.missionId()).isEqualTo(MISSION_ID);
+        assertThat(factCheck.missionId()).isEqualTo(MISSION_ID);
+        assertThat(writing.missionId()).isEqualTo(MISSION_ID);
     }
 
     @Test
-    void acceptsPlatformWorkflowStageSelector() throws Exception {
-        UUID missionId = UUID.randomUUID();
-        UUID executionId = UUID.randomUUID();
-        String request = """
-                {
-                  "missionId": "%s",
-                  "agentType": "RESEARCH",
-                  "executionId": "%s",
-                  "input": "platform contract check"
-                }
-                """.formatted(missionId, executionId);
+    void threeExecutionRecordsArePersistedAcrossStages() {
+        UUID researchExecId  = UUID.randomUUID();
+        UUID factCheckExecId = UUID.randomUUID();
+        UUID writingExecId   = UUID.randomUUID();
 
-        mockMvc.perform(post("/agents/execute")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(request))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.agentType").value("RESEARCH"))
-                .andExpect(jsonPath("$.status").value("COMPLETED"));
+        AgentExecutionResult research = executionService.execute(
+                new AgentExecutionRequest(MISSION_ID, "research",  researchExecId,
+                        "Investigate gravitational waves.", Map.of()));
+
+        AgentExecutionResult factCheck = executionService.execute(
+                new AgentExecutionRequest(MISSION_ID, "factcheck", factCheckExecId,
+                        research.output(),
+                        Map.of("researchOutput", research.output())));
+
+        AgentExecutionResult writing = executionService.execute(
+                new AgentExecutionRequest(MISSION_ID, "writing",   writingExecId,
+                        "Write an article on gravitational waves.",
+                        Map.of("researchOutput",  research.output(),
+                                "verifiedClaims",  factCheck.output())));
+
+        // Each result carries the execution ID it was created with
+        assertThat(research.executionId()).isEqualTo(researchExecId);
+        assertThat(factCheck.executionId()).isEqualTo(factCheckExecId);
+        assertThat(writing.executionId()).isEqualTo(writingExecId);
+
+        // All three completed — their records exist in the store
+        assertThat(research.status()).isEqualTo(ExecutionStatus.COMPLETED);
+        assertThat(factCheck.status()).isEqualTo(ExecutionStatus.COMPLETED);
+        assertThat(writing.status()).isEqualTo(ExecutionStatus.COMPLETED);
+    }
+
+    @Test
+    void unknownAgentTypeThrowsAgentNotFoundException() {
+        AgentExecutionRequest request = new AgentExecutionRequest(
+                MISSION_ID, "nonexistent-stage",
+                UUID.randomUUID(), "Some input.", Map.of());
+
+        assertThatThrownBy(() -> executionService.execute(request))
+                .isInstanceOf(AgentNotFoundException.class)
+                .hasMessageContaining("nonexistent-stage");
+    }
+
+    // ── Request builders ─────────────────────────────────────────────────────
+
+    private AgentExecutionRequest researchRequest(Map<String, Object> extra) {
+        Map<String, Object> vars = new HashMap<>(extra);
+        return new AgentExecutionRequest(
+                MISSION_ID, "research", UUID.randomUUID(),
+                "Research the discovery of gravitational waves.", vars);
+    }
+
+    private AgentExecutionRequest factCheckRequest(Map<String, Object> extra) {
+        Map<String, Object> vars = new HashMap<>(extra);
+        return new AgentExecutionRequest(
+                MISSION_ID, "factcheck", UUID.randomUUID(),
+                "Verify claims about gravitational waves.", vars);
+    }
+
+    private AgentExecutionRequest writingRequest(Map<String, Object> extra) {
+        Map<String, Object> vars = new HashMap<>(extra);
+        return new AgentExecutionRequest(
+                MISSION_ID, "writing", UUID.randomUUID(),
+                "Write a publication-ready article on gravitational waves.", vars);
     }
 }

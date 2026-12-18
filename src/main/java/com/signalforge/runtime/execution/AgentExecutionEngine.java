@@ -38,9 +38,6 @@ public class AgentExecutionEngine {
             return AgentExecutionResult.completed(request, output);
         } catch (RuntimeException exception) {
             saveExecution(request, agent, startTime, Instant.now(), ExecutionStatus.FAILED, exception.getMessage());
-            executionStore.save(new AgentExecutionRecord(
-                    request.executionId(), request.missionId(), null, agent.stage().name(), agent.id(),
-                    null, startTime, Instant.now(), 0, 0, ExecutionStatus.FAILED, exception.getMessage()));
             throw exception;
         }
     }
