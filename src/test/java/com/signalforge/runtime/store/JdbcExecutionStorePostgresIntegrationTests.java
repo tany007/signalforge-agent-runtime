@@ -50,8 +50,8 @@ class JdbcExecutionStorePostgresIntegrationTests {
     void createSchema() {
         jdbcTemplate.execute("""
             CREATE TABLE IF NOT EXISTS agent_execution (
-                execution_id VARCHAR(36) PRIMARY KEY,
-                mission_id VARCHAR(36) NOT NULL,
+                execution_id UUID PRIMARY KEY,
+                mission_id UUID NOT NULL,
                 workflow_id VARCHAR(255),
                 stage VARCHAR(100) NOT NULL,
                 agent_name VARCHAR(255) NOT NULL,
@@ -93,7 +93,7 @@ class JdbcExecutionStorePostgresIntegrationTests {
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM agent_execution WHERE execution_id = ?",
                 Integer.class,
-                executionId.toString());
+                executionId);
 
         assertThat(count).isEqualTo(1);
 
@@ -119,7 +119,7 @@ class JdbcExecutionStorePostgresIntegrationTests {
                         ExecutionStatus.valueOf(rs.getString("status")),
                         rs.getString("error_message")
                 ),
-                executionId.toString());
+                executionId);
 
         assertThat(persisted).isNotNull();
         assertThat(persisted.executionId()).isEqualTo(executionId);
@@ -176,7 +176,7 @@ class JdbcExecutionStorePostgresIntegrationTests {
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM agent_execution WHERE execution_id = ?",
                 Integer.class,
-                executionId.toString());
+                executionId);
 
         assertThat(count).isEqualTo(1);
 
@@ -184,7 +184,7 @@ class JdbcExecutionStorePostgresIntegrationTests {
         Long outputTokens = jdbcTemplate.queryForObject(
                 "SELECT output_tokens FROM agent_execution WHERE execution_id = ?",
                 Long.class,
-                executionId.toString());
+                executionId);
 
         assertThat(outputTokens).isEqualTo(150);
     }
