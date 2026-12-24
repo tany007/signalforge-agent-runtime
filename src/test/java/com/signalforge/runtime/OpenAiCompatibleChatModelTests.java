@@ -100,10 +100,10 @@ class OpenAiCompatibleChatModelTests {
     @Test
     void executesNativeToolCallLoopWithMatchingToolCallId() {
         server.enqueue("""
-                {"choices":[{"message":{"role":"assistant","tool_calls":[{"id":"call_document_1","type":"function","function":{"name":"document","arguments":"{\\"content\\":\\"SignalForge coordinates execution.\\"}"}}]}}]}
+                {"model":"served-model","usage":{"prompt_tokens":11,"completion_tokens":3},"choices":[{"message":{"role":"assistant","tool_calls":[{"id":"call_document_1","type":"function","function":{"name":"document","arguments":"{\\"content\\":\\"SignalForge coordinates execution.\\"}"}}]}}]}
                 """);
         server.enqueue("""
-                {"choices":[{"message":{"role":"assistant","content":"Document processing is complete."}}]}
+                {"model":"served-model","usage":{"prompt_tokens":19,"completion_tokens":5},"choices":[{"message":{"role":"assistant","content":"Document processing is complete."}}]}
                 """);
 
         RecordingToolExecutionStore executionStore = new RecordingToolExecutionStore();
@@ -117,6 +117,11 @@ class OpenAiCompatibleChatModelTests {
         String output = toolLoop.execute(model(), "Read the supplied document", context);
 
         assertThat(output).isEqualTo("Document processing is complete.");
+        assertThat(context.telemetry().provider()).isEqualTo("openai-compatible");
+        assertThat(context.telemetry().model()).isEqualTo("served-model");
+        assertThat(context.telemetry().inputTokens()).isEqualTo(30);
+        assertThat(context.telemetry().outputTokens()).isEqualTo(8);
+        assertThat(context.telemetry().durationMs()).isPositive();
         assertThat(executionStore.records).singleElement();
         assertThat(server.requests()).hasSize(2);
         JsonNode secondRequest = server.requests().get(1);

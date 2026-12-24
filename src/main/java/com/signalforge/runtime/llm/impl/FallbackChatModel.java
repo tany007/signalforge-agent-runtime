@@ -11,6 +11,12 @@ public class FallbackChatModel implements ChatModel {
     }
 
     @Override
+    public String provider() { return "stub"; }
+
+    @Override
+    public String modelName() { return model; }
+
+    @Override
     public String complete(String prompt) {
         return "Model provider is not configured. Prompt prepared for " + model + ":\n" + prompt;
     }

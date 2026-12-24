@@ -14,7 +14,15 @@ public record AgentExecutionContext(
         Object workflowExecution,
         Object memory,
         List<Object> documents,
-        Map<String, Object> variables) {
+        Map<String, Object> variables,
+        ModelCallTelemetry telemetry) {
+
+    public AgentExecutionContext(UUID missionId, UUID executionId, String agentType, String input,
+            Object mission, Object workflowExecution, Object memory, List<Object> documents,
+            Map<String, Object> variables) {
+        this(missionId, executionId, agentType, input, mission, workflowExecution, memory,
+                documents, variables, new ModelCallTelemetry());
+    }
 
     /**
      * Backward-compatible constructor for callers using the original context shape.
@@ -48,6 +56,6 @@ public record AgentExecutionContext(
     public AgentExecutionContext withMemory(Object loadedMemory) {
         return new AgentExecutionContext(
                 missionId, executionId, agentType, input, mission, workflowExecution,
-                loadedMemory, documents, variables);
+                loadedMemory, documents, variables, telemetry);
     }
 }

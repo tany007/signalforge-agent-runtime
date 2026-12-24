@@ -34,7 +34,7 @@ public class AgentToolLoopService {
         String failedTool = null;
         java.util.Map<String, Object> failedArguments = null;
         for (int iteration = 0; iteration < maxIterations; iteration++) {
-            ChatModelResponse response = model.complete(request);
+            ChatModelResponse response = context.telemetry().complete(model, request);
             if (!response.requestsTool()) {
                 return response.content();
             }

@@ -29,3 +29,5 @@ CREATE TABLE IF NOT EXISTS tool_execution (
 CREATE INDEX IF NOT EXISTS idx_agent_execution_mission ON agent_execution(mission_id);
 CREATE INDEX IF NOT EXISTS idx_tool_execution_agent ON tool_execution(agent_execution_id);
 CREATE INDEX IF NOT EXISTS idx_tool_execution_mission ON tool_execution(mission_id);
+ALTER TABLE agent_execution ADD COLUMN IF NOT EXISTS provider VARCHAR(255);
+ALTER TABLE agent_execution ADD COLUMN IF NOT EXISTS model_call_duration_ms BIGINT;

@@ -6,6 +6,8 @@ CREATE TABLE IF NOT EXISTS agent_execution (
     stage VARCHAR(100) NOT NULL,
     agent_name VARCHAR(255) NOT NULL,
     model VARCHAR(255),
+    provider VARCHAR(255),
+    model_call_duration_ms BIGINT,
     start_time TIMESTAMP WITH TIME ZONE NOT NULL,
     end_time TIMESTAMP WITH TIME ZONE,
     input_tokens BIGINT NOT NULL,

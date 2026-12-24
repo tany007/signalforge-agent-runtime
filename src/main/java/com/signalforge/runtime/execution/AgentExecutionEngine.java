@@ -29,17 +29,17 @@ public class AgentExecutionEngine {
         AgentDefinition agent = agentRegistry.getRequired(request.agentType());
         AgentExecutionContext context = AgentExecutionContext.from(request);
         Instant startTime = Instant.now();
-        saveExecution(request, agent, startTime, null, ExecutionStatus.STARTED, null);
+        saveExecution(request, agent, context.telemetry(), startTime, null, ExecutionStatus.STARTED, null);
         try {
             agent.validateInput(context);
             context = context.withMemory(memoryService.load(context));
             String output = agent.execute(context);
             agent.validateOutput(output);
             memoryService.saveExecutionOutput(context, output);
-            saveExecution(request, agent, startTime, Instant.now(), ExecutionStatus.COMPLETED, null);
+            saveExecution(request, agent, context.telemetry(), startTime, Instant.now(), ExecutionStatus.COMPLETED, null);
             return AgentExecutionResult.completed(request, output);
         } catch (RuntimeException exception) {
-            saveExecution(request, agent, startTime, Instant.now(), ExecutionStatus.FAILED, exception.getMessage());
+            saveExecution(request, agent, context.telemetry(), startTime, Instant.now(), ExecutionStatus.FAILED, exception.getMessage());
             throw exception;
         }
     }
@@ -47,12 +47,14 @@ public class AgentExecutionEngine {
     private void saveExecution(
             AgentExecutionRequest request,
             AgentDefinition agent,
+            ModelCallTelemetry telemetry,
             Instant startTime,
             Instant endTime,
             ExecutionStatus status,
             String error) {
         executionStore.save(new AgentExecutionRecord(
                 request.executionId(), request.missionId(), null, agent.stage().name(), agent.id(),
-                null, startTime, endTime, 0, 0, status, error));
+                telemetry.model(), startTime, endTime, telemetry.inputTokens(), telemetry.outputTokens(),
+                status, error, telemetry.provider(), telemetry.durationMs()));
     }
 }

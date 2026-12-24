@@ -40,6 +40,8 @@ class JdbcExecutionStoreTests {
                     stage VARCHAR(100) NOT NULL,
                     agent_name VARCHAR(255) NOT NULL,
                     model VARCHAR(255),
+                    provider VARCHAR(255),
+                    model_call_duration_ms BIGINT,
                     start_time TIMESTAMP NOT NULL,
                     end_time TIMESTAMP,
                     input_tokens BIGINT NOT NULL,
@@ -66,10 +68,17 @@ class JdbcExecutionStoreTests {
                 0,
                 0,
                 ExecutionStatus.COMPLETED,
-                null);
+                null, "stub", 17);
 
         assertThatCode(() -> executionStore.save(record))
                 .doesNotThrowAnyException();
+        executionStore.save(record);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT model_call_duration_ms FROM agent_execution WHERE execution_id = ?",
+                Long.class, record.executionId().toString())).isEqualTo(17L);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT provider FROM agent_execution WHERE execution_id = ?",
+                String.class, record.executionId().toString())).isEqualTo("stub");
     }
 }
 
