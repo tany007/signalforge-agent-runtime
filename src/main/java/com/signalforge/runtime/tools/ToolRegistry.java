@@ -40,7 +40,7 @@ public class ToolRegistry {
 
     public List<ToolDescriptor> descriptors() {
         return tools.stream()
-                .map(tool -> new ToolDescriptor(tool.name(), tool.description()))
+                .map(tool -> new ToolDescriptor(tool.name(), tool.description(), tool.parameterSchema()))
                 .toList();
     }
 }

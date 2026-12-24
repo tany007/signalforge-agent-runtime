@@ -31,6 +31,8 @@ public class AgentToolLoopService {
 
     public String execute(ChatModel model, String prompt, AgentExecutionContext context) {
         ChatModelRequest request = new ChatModelRequest(prompt, toolRegistry.descriptors());
+        String failedTool = null;
+        java.util.Map<String, Object> failedArguments = null;
         for (int iteration = 0; iteration < maxIterations; iteration++) {
             ChatModelResponse response = model.complete(request);
             if (!response.requestsTool()) {
@@ -44,6 +46,17 @@ public class AgentToolLoopService {
             ToolResult result = toolExecutionService.execute(new ToolRequest(
                     UUID.randomUUID(), context.executionId(), context.missionId(),
                     call.name(), call.arguments()));
+            if (result.status() == com.signalforge.runtime.tools.enums.ToolStatus.FAILED) {
+                if (call.name().equals(failedTool) && call.arguments().equals(failedArguments)) {
+                    throw new AgentExecutionException("Tool '" + call.name()
+                            + "' repeatedly failed with the same arguments: " + result.error());
+                }
+                failedTool = call.name();
+                failedArguments = call.arguments();
+            } else {
+                failedTool = null;
+                failedArguments = null;
+            }
             request = request
                     .appendAssistantToolCall(call)
                     .appendToolResult(toolCallId, toolResultContent(result));

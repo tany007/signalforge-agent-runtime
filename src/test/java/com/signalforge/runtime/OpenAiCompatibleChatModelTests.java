@@ -127,6 +127,18 @@ class OpenAiCompatibleChatModelTests {
                 .contains("SignalForge coordinates execution.");
     }
 
+    @Test
+    void sendsDocumentParameterSchemaFromRegistry() {
+        server.enqueue("""
+                {"choices":[{"message":{"role":"assistant","content":"Done."}}]}
+                """);
+        ToolRegistry registry = new ToolRegistry(List.of(new DocumentTool()));
+        model().complete(new ChatModelRequest("Summarize the document", registry.descriptors()));
+        JsonNode schema = server.requests().get(0).at("/tools/0/function/parameters");
+        assertThat(schema.at("/properties/content/type").asText()).isEqualTo("string");
+        assertThat(schema.at("/required/0").asText()).isEqualTo("content");
+        assertThat(schema.path("additionalProperties").asBoolean()).isFalse();
+    }
     private OpenAiCompatibleChatModel model() {
         return new OpenAiCompatibleChatModel(
                 RestClient.builder(), objectMapper, server.baseUrl(), "test-key", "test-model");

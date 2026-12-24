@@ -67,11 +67,7 @@ public class OpenAiCompatibleChatModel implements ChatModel {
                                 "function", Map.of(
                                         "name", d.name(),
                                         "description", d.description(),
-                                        "parameters", Map.of(
-                                                "type", "object",
-                                                "properties", Map.of(),
-                                                "additionalProperties", true
-                                        )
+                                        "parameters", d.parameters()
                                 )
                         ))
                         .toList();

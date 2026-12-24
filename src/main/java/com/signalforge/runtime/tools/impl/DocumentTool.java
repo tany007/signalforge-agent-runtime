@@ -6,6 +6,7 @@ import com.signalforge.runtime.tools.ToolResult;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
+import java.util.List;
 
 @Component
 public class DocumentTool implements RuntimeTool {
@@ -17,7 +18,17 @@ public class DocumentTool implements RuntimeTool {
 
     @Override
     public String description() {
-        return "Extracts normalized text from an inline document supplied in the arguments.";
+        return "Normalizes inline document text. Supply the complete document in the required content argument.";
+    }
+
+    @Override
+    public Map<String, Object> parameterSchema() {
+        return Map.of(
+                "type", "object",
+                "properties", Map.of("content", Map.of(
+                        "type", "string", "description", "Complete inline document text to normalize.")),
+                "required", java.util.List.of("content"),
+                "additionalProperties", false);
     }
 
     @Override
