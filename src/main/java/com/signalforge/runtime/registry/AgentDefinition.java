@@ -10,5 +10,20 @@ public interface AgentDefinition {
 
     String description();
 
+    default void validateInput(AgentExecutionContext context) {
+    }
+
+    default void validateOutput(String output) {
+        if (output == null || output.isBlank()) {
+            throw new IllegalStateException(id() + " returned blank output");
+        }
+    }
+
+    default void requireText(Object value, String field) {
+        if (!(value instanceof String text) || text.isBlank()) {
+            throw new IllegalArgumentException(id() + " requires nonblank " + field);
+        }
+    }
+
     String execute(AgentExecutionContext context);
 }

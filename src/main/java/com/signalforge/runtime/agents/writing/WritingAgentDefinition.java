@@ -43,6 +43,12 @@ public class WritingAgentDefinition implements AgentDefinition {
 
 
     @Override
+    public void validateInput(AgentExecutionContext context) {
+        requireText(context.variables().get("researchOutput"), "researchOutput");
+        requireText(context.variables().get("verifiedClaims"), "verifiedClaims");
+    }
+
+    @Override
     public String execute(AgentExecutionContext context) {
         String prompt = prompts.render("writing", AgentPromptValues.forContext(context, tools));
         ChatModel model = models.create(AgentPromptValues.modelName(context));

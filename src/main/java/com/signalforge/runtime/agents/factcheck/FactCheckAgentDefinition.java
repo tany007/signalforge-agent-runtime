@@ -42,6 +42,22 @@ public class FactCheckAgentDefinition implements AgentDefinition {
     }
 
     @Override
+    public void validateInput(AgentExecutionContext context) {
+        requireText(context.variables().get("researchOutput"), "researchOutput");
+    }
+
+    @Override
+    public void validateOutput(String output) {
+        AgentDefinition.super.validateOutput(output);
+        boolean valid = output.lines().map(String::strip).filter(line -> !line.isEmpty())
+                .allMatch(line -> line.matches("(SUPPORTED|CONTRADICTED|UNVERIFIABLE): .+")
+                        && !line.substring(line.indexOf(':') + 1).isBlank());
+        if (!valid) {
+            throw new IllegalStateException("factcheck requires a labeled assessment for each finding");
+        }
+    }
+
+    @Override
     public String execute(AgentExecutionContext context) {
         String prompt = prompts.render("factcheck", AgentPromptValues.forContext(context, tools));
         ChatModel model = models.create(AgentPromptValues.modelName(context));

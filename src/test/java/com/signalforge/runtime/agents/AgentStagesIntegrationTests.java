@@ -49,6 +49,8 @@ class AgentStagesIntegrationTests {
     @Autowired private ObjectMapper json;
     @MockitoBean private ChatModelFactory models;
     @MockitoBean private ExecutionStore store;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    private com.signalforge.runtime.memory.RuntimeMemoryService memory;
 
     private final List<String> prompts = new ArrayList<>();
     private final Map<UUID, AgentExecutionRecord> records = new HashMap<>();
@@ -140,6 +142,23 @@ class AgentStagesIntegrationTests {
         assertThat(failed.endTime()).isNotNull();
         assertThat(history).extracting(AgentExecutionRecord::status)
                 .containsExactly(ExecutionStatus.STARTED, ExecutionStatus.FAILED);
+    }
+
+    @Test
+    void writingWithoutVerifiedClaimsFailsBeforeModelOrMemoryAccess() {
+        UUID executionId = UUID.randomUUID();
+        assertThatThrownBy(() -> mvc.perform(post("/agents/execute")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of(
+                        "missionId", UUID.randomUUID(), "executionId", executionId,
+                        "agentType", "writing", "input", "Write a draft",
+                        "variables", Map.of("researchOutput", RESEARCH))))))
+                .hasRootCauseMessage("writing requires nonblank verifiedClaims");
+        assertThat(history).extracting(AgentExecutionRecord::status)
+                .containsExactly(ExecutionStatus.STARTED, ExecutionStatus.FAILED);
+        assertThat(records.get(executionId).error()).contains("verifiedClaims");
+        assertThat(prompts).isEmpty();
+        org.mockito.Mockito.verifyNoInteractions(memory, models);
     }
 
     private void execute(UUID missionId, UUID executionId, String agentType, String input,

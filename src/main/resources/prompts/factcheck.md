@@ -17,4 +17,4 @@ Document text:
 Available tools:
 {{tools}}
 
-Return structured findings with claim, assessment, evidence, and confidence.
+Return one plain-text line per finding. Begin each line with SUPPORTED: , CONTRADICTED: , or UNVERIFIABLE: followed by the claim, evidence or missing evidence, and confidence. Use UNVERIFIABLE when there is insufficient evidence. Omit headings, bullets, and introductory text.

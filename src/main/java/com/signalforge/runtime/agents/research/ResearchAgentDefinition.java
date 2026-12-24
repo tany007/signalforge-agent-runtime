@@ -47,6 +47,11 @@ public class ResearchAgentDefinition implements AgentDefinition {
     }
 
     @Override
+    public void validateInput(AgentExecutionContext context) {
+        requireText(context.input(), "input");
+    }
+
+    @Override
     public String execute(AgentExecutionContext context) {
         String tools = toolRegistry.describeAll();
         Object documentText = context.variables().get("documentText");

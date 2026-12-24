@@ -28,11 +28,13 @@ public class AgentExecutionEngine {
     public AgentExecutionResult execute(AgentExecutionRequest request) {
         AgentDefinition agent = agentRegistry.getRequired(request.agentType());
         AgentExecutionContext context = AgentExecutionContext.from(request);
-        context = context.withMemory(memoryService.load(context));
         Instant startTime = Instant.now();
         saveExecution(request, agent, startTime, null, ExecutionStatus.STARTED, null);
         try {
+            agent.validateInput(context);
+            context = context.withMemory(memoryService.load(context));
             String output = agent.execute(context);
+            agent.validateOutput(output);
             memoryService.saveExecutionOutput(context, output);
             saveExecution(request, agent, startTime, Instant.now(), ExecutionStatus.COMPLETED, null);
             return AgentExecutionResult.completed(request, output);
