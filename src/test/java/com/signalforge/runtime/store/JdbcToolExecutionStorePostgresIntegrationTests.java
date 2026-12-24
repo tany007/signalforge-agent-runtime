@@ -50,14 +50,14 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
     void createSchema() {
         jdbcTemplate.execute("""
                 CREATE TABLE IF NOT EXISTS tool_execution (
-                    tool_execution_id VARCHAR(36) PRIMARY KEY,
-                    agent_execution_id VARCHAR(36) NOT NULL,
-                    mission_id VARCHAR(36) NOT NULL,
+                    tool_execution_id UUID PRIMARY KEY,
+                    agent_execution_id UUID NOT NULL,
+                    mission_id UUID NOT NULL,
                     tool_name VARCHAR(255) NOT NULL,
                     start_time TIMESTAMP WITH TIME ZONE NOT NULL,
                     end_time TIMESTAMP WITH TIME ZONE,
                     status VARCHAR(32) NOT NULL,
-                    error_message VARCHAR(4000)
+                    error TEXT
                 )
                 """);
     }
@@ -86,7 +86,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM tool_execution WHERE tool_execution_id = ?",
                 Integer.class,
-                toolExecutionId.toString());
+                toolExecutionId);
 
         assertThat(count).isEqualTo(1);
 
@@ -94,7 +94,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
         ToolExecutionRecord persisted = jdbcTemplate.queryForObject(
                 """
                 SELECT tool_execution_id, agent_execution_id, mission_id, tool_name,
-                       start_time, end_time, status, error_message
+                       start_time, end_time, status, error
                 FROM tool_execution
                 WHERE tool_execution_id = ?
                 """,
@@ -106,9 +106,9 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
                         rs.getTimestamp("start_time").toInstant(),
                         rs.getTimestamp("end_time") != null ? rs.getTimestamp("end_time").toInstant() : null,
                         ExecutionStatus.valueOf(rs.getString("status")),
-                        rs.getString("error_message")
+                        rs.getString("error")
                 ),
-                toolExecutionId.toString());
+                toolExecutionId);
 
         assertThat(persisted).isNotNull();
         assertThat(persisted.toolExecutionId()).isEqualTo(toolExecutionId);
@@ -141,9 +141,9 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
 
         // Verify error message was persisted
         String persistedError = jdbcTemplate.queryForObject(
-                "SELECT error_message FROM tool_execution WHERE tool_execution_id = ?",
+                "SELECT error FROM tool_execution WHERE tool_execution_id = ?",
                 String.class,
-                toolExecutionId.toString());
+                toolExecutionId);
 
         assertThat(persistedError).isEqualTo(errorMessage);
     }
@@ -171,7 +171,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
         ToolExecutionRecord persisted = jdbcTemplate.queryForObject(
                 """
                 SELECT tool_execution_id, agent_execution_id, mission_id, tool_name,
-                       start_time, end_time, status, error_message
+                       start_time, end_time, status, error
                 FROM tool_execution
                 WHERE tool_execution_id = ?
                 """,
@@ -183,9 +183,9 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
                         rs.getTimestamp("start_time").toInstant(),
                         rs.getTimestamp("end_time") != null ? rs.getTimestamp("end_time").toInstant() : null,
                         ExecutionStatus.valueOf(rs.getString("status")),
-                        rs.getString("error_message")
+                        rs.getString("error")
                 ),
-                toolExecutionId.toString());
+                toolExecutionId);
 
         assertThat(persisted.endTime()).isNull();
         assertThat(persisted.status()).isEqualTo(ExecutionStatus.STARTED);
@@ -215,7 +215,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
         Integer countAfterInsert = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM tool_execution WHERE tool_execution_id = ?",
                 Integer.class,
-                toolExecutionId.toString());
+                toolExecutionId);
 
         assertThat(countAfterInsert).isEqualTo(1);
 
@@ -237,7 +237,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
         Integer countAfterUpdate = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM tool_execution WHERE tool_execution_id = ?",
                 Integer.class,
-                toolExecutionId.toString());
+                toolExecutionId);
 
         assertThat(countAfterUpdate).isEqualTo(1);
 
@@ -245,7 +245,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
         ToolExecutionRecord persisted = jdbcTemplate.queryForObject(
                 """
                 SELECT tool_execution_id, agent_execution_id, mission_id, tool_name,
-                       start_time, end_time, status, error_message
+                       start_time, end_time, status, error
                 FROM tool_execution
                 WHERE tool_execution_id = ?
                 """,
@@ -257,9 +257,9 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
                         rs.getTimestamp("start_time").toInstant(),
                         rs.getTimestamp("end_time") != null ? rs.getTimestamp("end_time").toInstant() : null,
                         ExecutionStatus.valueOf(rs.getString("status")),
-                        rs.getString("error_message")
+                        rs.getString("error")
                 ),
-                toolExecutionId.toString());
+                toolExecutionId);
 
         assertThat(persisted.status()).isEqualTo(ExecutionStatus.COMPLETED);
         assertThat(persisted.endTime()).isNotNull();
