@@ -1,0 +1,15 @@
+/home/runner/work/signalforge-agent-runtime/signalforge-agent-runtime/src/test/java/com/signalforge/runtime/AgentExecutionApiTests.java
+/home/runner/work/signalforge-agent-runtime/signalforge-agent-runtime/src/test/java/com/signalforge/runtime/AgentRuntimeApplicationTests.java
+/home/runner/work/signalforge-agent-runtime/signalforge-agent-runtime/src/test/java/com/signalforge/runtime/AgentToolLoopServiceTests.java
+/home/runner/work/signalforge-agent-runtime/signalforge-agent-runtime/src/test/java/com/signalforge/runtime/JdbcExecutionStoreTests.java
+/home/runner/work/signalforge-agent-runtime/signalforge-agent-runtime/src/test/java/com/signalforge/runtime/LiveOpenAiCompatibleChatModelIT.java
+/home/runner/work/signalforge-agent-runtime/signalforge-agent-runtime/src/test/java/com/signalforge/runtime/MemoryServiceTests.java
+/home/runner/work/signalforge-agent-runtime/signalforge-agent-runtime/src/test/java/com/signalforge/runtime/OpenAiCompatibleChatModelTests.java
+/home/runner/work/signalforge-agent-runtime/signalforge-agent-runtime/src/test/java/com/signalforge/runtime/ToolExecutionServiceTests.java
+/home/runner/work/signalforge-agent-runtime/signalforge-agent-runtime/src/test/java/com/signalforge/runtime/agents/AgentStagesIntegrationTests.java
+/home/runner/work/signalforge-agent-runtime/signalforge-agent-runtime/src/test/java/com/signalforge/runtime/agents/factcheck/FactCheckAgentDefinitionTests.java
+/home/runner/work/signalforge-agent-runtime/signalforge-agent-runtime/src/test/java/com/signalforge/runtime/agents/research/ResearchAgentDefinitionTests.java
+/home/runner/work/signalforge-agent-runtime/signalforge-agent-runtime/src/test/java/com/signalforge/runtime/agents/writing/WritingAgentDefinitionTests.java
+/home/runner/work/signalforge-agent-runtime/signalforge-agent-runtime/src/test/java/com/signalforge/runtime/llm/OpenAiCompatibleChatModelIntegrationTest.java
+/home/runner/work/signalforge-agent-runtime/signalforge-agent-runtime/src/test/java/com/signalforge/runtime/store/JdbcExecutionStorePostgresIntegrationTests.java
+/home/runner/work/signalforge-agent-runtime/signalforge-agent-runtime/src/test/java/com/signalforge/runtime/store/JdbcToolExecutionStorePostgresIntegrationTests.java

@@ -4,10 +4,14 @@ import com.signalforge.runtime.execution.AgentExecutionRequest;
 import com.signalforge.runtime.execution.AgentExecutionResult;
 import com.signalforge.runtime.execution.AgentExecutionService;
 import com.signalforge.runtime.execution.ExecutionStatus;
+import com.signalforge.runtime.llm.ChatModel;
+import com.signalforge.runtime.llm.ChatModelFactory;
 import com.signalforge.runtime.registry.AgentNotFoundException;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -15,6 +19,8 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.when;
 
 /**
  * Simulates the platform's stage-to-stage handoff through the real runtime API.
@@ -31,7 +37,22 @@ class AgentStagesIntegrationTests {
     @Autowired
     private AgentExecutionService executionService;
 
+    @MockitoBean
+    private ChatModelFactory models;
+
     private static final UUID MISSION_ID = UUID.randomUUID();
+    private static final String DOCUMENT = "Gravitational waves were detected by LIGO.";
+
+    @BeforeEach
+    void setUp() {
+        ChatModel model = prompt -> {
+            if (prompt.startsWith("You are the SignalForge research agent.")) return DOCUMENT;
+            if (prompt.startsWith("You are the SignalForge fact-checking agent.")) return "SUPPORTED: " + DOCUMENT;
+            if (prompt.startsWith("You are the SignalForge writing agent.")) return DOCUMENT;
+            throw new IllegalStateException("Unexpected prompt: " + prompt);
+        };
+        when(models.create(nullable(String.class))).thenReturn(model);
+    }
 
     // ── Three-stage happy path ────────────────────────────────────────────────
 
@@ -95,7 +116,7 @@ class AgentStagesIntegrationTests {
 
         AgentExecutionResult research = executionService.execute(
                 new AgentExecutionRequest(MISSION_ID, "research",  researchExecId,
-                        "Investigate gravitational waves.", Map.of()));
+                        "Investigate gravitational waves.", Map.of("documentText", DOCUMENT)));
 
         AgentExecutionResult factCheck = executionService.execute(
                 new AgentExecutionRequest(MISSION_ID, "factcheck", factCheckExecId,
@@ -134,6 +155,7 @@ class AgentStagesIntegrationTests {
 
     private AgentExecutionRequest researchRequest(Map<String, Object> extra) {
         Map<String, Object> vars = new HashMap<>(extra);
+        vars.put("documentText", DOCUMENT);
         return new AgentExecutionRequest(
                 MISSION_ID, "research", UUID.randomUUID(),
                 "Research the discovery of gravitational waves.", vars);
