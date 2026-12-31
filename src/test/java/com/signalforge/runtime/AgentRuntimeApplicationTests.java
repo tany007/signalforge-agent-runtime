@@ -14,7 +14,10 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(properties = "signalforge.execution-store=in-memory")
+@SpringBootTest(properties = {
+        "signalforge.execution-store=in-memory",
+        "signalforge.llm.provider=stub"
+})
 class AgentRuntimeApplicationTests {
 
     @Autowired
