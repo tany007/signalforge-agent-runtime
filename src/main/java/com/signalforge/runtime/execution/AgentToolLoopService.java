@@ -32,12 +32,8 @@ public class AgentToolLoopService {
     }
 
     public String execute(ChatModel model, String prompt, AgentExecutionContext context) {
-        boolean news = "RESEARCH".equalsIgnoreCase(context.agentType())
-                && context.input() != null && !context.input().isBlank()
-                && !(context.variables().get("documentText") instanceof String text && !text.isBlank());
-        String search = com.signalforge.runtime.tools.impl.TavilySearchTool.NAME;
-        var tools = toolRegistry.descriptors().stream()
-                .filter(tool -> news == tool.name().equals(search)).toList();
+        boolean news = toolRegistry.requiresNewsSearch(context);
+        var tools = toolRegistry.allowedTools(context);
         ChatModelRequest request = new ChatModelRequest(prompt, tools);
         String sources = null;
         if (news) {
@@ -57,13 +53,13 @@ public class AgentToolLoopService {
                 return sources == null ? response.content() : response.content() + "\n\n" + SOURCES + sources;
             }
 
-            ToolCall call = response.toolCall();
-            if (call.name().equals(search) != news || sources != null) {
-                throw new AgentExecutionException("Unexpected tool call: " + call.name());
+            ToolCall requested = response.toolCall();
+            if (sources != null || tools.stream().noneMatch(tool -> tool.name().equals(requested.name()))) {
+                throw new AgentExecutionException("Unexpected tool call: " + requested.name());
             }
-            String toolCallId = call.id() == null || call.id().isBlank()
-                    ? "runtime_" + UUID.randomUUID() : call.id();
-            call = call.withId(toolCallId);
+            String toolCallId = requested.id() == null || requested.id().isBlank()
+                    ? "runtime_" + UUID.randomUUID() : requested.id();
+            ToolCall call = requested.withId(toolCallId);
             ToolResult result = toolExecutionService.execute(new ToolRequest(
                     UUID.randomUUID(), context.executionId(), context.missionId(),
                     call.name(), call.arguments()));

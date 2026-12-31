@@ -27,8 +27,7 @@ public class AgentPromptValues {
             if (sources == null) sources = research.substring(offset + marker.length());
         }
         values.put("sources", valueOr(sources, "No sources supplied."));
-        String descriptions = tools.describeAll();
-        values.put("tools", descriptions.isBlank() ? "No tools registered." : descriptions);
+        values.put("tools", tools.describeAllowedTools(context));
         return values;
     }
 

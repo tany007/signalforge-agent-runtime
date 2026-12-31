@@ -5,6 +5,10 @@ import com.signalforge.runtime.execution.AgentExecutionContext;
 import com.signalforge.runtime.execution.AgentToolLoopService;
 import com.signalforge.runtime.llm.*;
 import com.signalforge.runtime.prompt.PromptTemplateService;
+import com.signalforge.runtime.prompt.ClasspathPromptRepository;
+import com.signalforge.runtime.tools.impl.TavilySearchTool;
+import org.springframework.core.io.DefaultResourceLoader;
+import org.springframework.web.client.RestClient;
 import com.signalforge.runtime.registry.WorkflowStage;
 import com.signalforge.runtime.store.ToolExecutionRecord;
 import com.signalforge.runtime.store.ToolExecutionStore;
@@ -279,6 +283,38 @@ public class FactCheckAgentDefinitionTests {
                             "documentText", documentText,
                             "sources", sources));
         }
+    }
+
+    @Test
+    void factCheckAdvertisesOnlyDocumentWhenBothToolsAreRegistered() {
+        var search = new TavilySearchTool(RestClient.builder(), "test-key");
+        var request = factCheckRequest(new ToolRegistry(List.of(search, new DocumentTool())));
+        assertThat(request.prompt().lines().toList()).anyMatch(line -> line.startsWith("document:"));
+        assertThat(request.prompt())
+                .doesNotContain(search.name(), search.description());
+        assertThat(request.tools()).extracting(tool -> tool.name()).containsExactly("document");
+    }
+
+    @Test
+    void factCheckAdvertisesNoToolsWhenOnlyTavilyIsRegistered() {
+        var search = new TavilySearchTool(RestClient.builder(), "test-key");
+        var request = factCheckRequest(new ToolRegistry(List.of(search)));
+        assertThat(request.prompt()).contains("No tools available for this stage.")
+                .doesNotContain(search.name(), search.description());
+        assertThat(request.tools()).isEmpty();
+    }
+
+    private ChatModelRequest factCheckRequest(ToolRegistry registry) {
+        var templates = new PromptTemplateService(new ClasspathPromptRepository(new DefaultResourceLoader()));
+        var loop = new AgentToolLoopService(registry, new ToolExecutionService(registry, new NoOpStore()), 3);
+        ChatModel model = mock(ChatModel.class);
+        when(model.complete(any(ChatModelRequest.class))).thenReturn(ChatModelResponse.finalAnswer("SUPPORTED: Claim"));
+        var agent = new FactCheckAgentDefinition(templates, name -> model, registry, loop);
+        agent.execute(new AgentExecutionContext(UUID.randomUUID(), UUID.randomUUID(), "FACT_CHECK",
+                "Verify news", null, null, null, List.of(), Map.of("researchOutput", "Claim")));
+        var captured = org.mockito.ArgumentCaptor.forClass(ChatModelRequest.class);
+        verify(model).complete(captured.capture());
+        return captured.getValue();
     }
 
     //Fakes

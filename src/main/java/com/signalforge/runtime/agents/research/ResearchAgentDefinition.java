@@ -55,15 +55,11 @@ public class ResearchAgentDefinition implements AgentDefinition {
     public String execute(AgentExecutionContext context) {
         Object documentText = context.variables().get("documentText");
         boolean hasDocument = documentText instanceof String value && !value.isBlank();
-        String tools = toolRegistry.all().stream()
-                .filter(tool -> hasDocument != tool.name().equals("tavily_search"))
-                .map(tool -> tool.name() + ": " + tool.description())
-                .collect(java.util.stream.Collectors.joining("\n"));
         String prompt = promptTemplateService.render("research", Map.of(
                 "input", context.input() == null ? "No mission input supplied." : context.input(),
                 "memory", hasDocument ? String.valueOf(context.memory()) : "Omitted for public search.",
                 "documentText", !hasDocument ? "No document supplied." : documentText,
-                "tools", tools.isBlank() ? "No tools registered." : tools));
+                "tools", toolRegistry.describeAllowedTools(context)));
         Object model = context.variables().get("model");
         ChatModel chatModel = chatModelFactory.create(model instanceof String value ? value : null);
         return toolLoopService.execute(chatModel, prompt, context);
