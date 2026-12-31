@@ -16,6 +16,8 @@ import java.util.UUID;
 @Service
 public class AgentToolLoopService {
 
+    public static final String SOURCES = "Retrieved news sources\n";
+
     private final ToolRegistry toolRegistry;
     private final ToolExecutionService toolExecutionService;
     private final int maxIterations;
@@ -30,22 +32,45 @@ public class AgentToolLoopService {
     }
 
     public String execute(ChatModel model, String prompt, AgentExecutionContext context) {
-        ChatModelRequest request = new ChatModelRequest(prompt, toolRegistry.descriptors());
+        boolean news = "RESEARCH".equalsIgnoreCase(context.agentType())
+                && context.input() != null && !context.input().isBlank()
+                && !(context.variables().get("documentText") instanceof String text && !text.isBlank());
+        String search = com.signalforge.runtime.tools.impl.TavilySearchTool.NAME;
+        var tools = toolRegistry.descriptors().stream()
+                .filter(tool -> news == tool.name().equals(search)).toList();
+        ChatModelRequest request = new ChatModelRequest(prompt, tools);
+        String sources = null;
+        if (news) {
+            if (tools.isEmpty()) throw new AgentExecutionException("News search is unavailable");
+            request = new ChatModelRequest(request.messages(), tools,
+                    com.signalforge.runtime.llm.ToolChoice.REQUIRED);
+        }
         String failedTool = null;
         java.util.Map<String, Object> failedArguments = null;
         for (int iteration = 0; iteration < maxIterations; iteration++) {
             ChatModelResponse response = context.telemetry().complete(model, request);
             if (!response.requestsTool()) {
-                return response.content();
+                if (news && sources == null) throw new AgentExecutionException("Research requires news sources");
+                if (news && (response.content() == null || response.content().isBlank())) {
+                    throw new AgentExecutionException("Research returned no findings");
+                }
+                return sources == null ? response.content() : response.content() + "\n\n" + SOURCES + sources;
             }
 
             ToolCall call = response.toolCall();
+            if (call.name().equals(search) != news || sources != null) {
+                throw new AgentExecutionException("Unexpected tool call: " + call.name());
+            }
             String toolCallId = call.id() == null || call.id().isBlank()
                     ? "runtime_" + UUID.randomUUID() : call.id();
             call = call.withId(toolCallId);
             ToolResult result = toolExecutionService.execute(new ToolRequest(
                     UUID.randomUUID(), context.executionId(), context.missionId(),
                     call.name(), call.arguments()));
+            if (news) {
+                if (result.status() == com.signalforge.runtime.tools.enums.ToolStatus.FAILED) throw new AgentExecutionException(result.error());
+                sources = result.output();
+            }
             if (result.status() == com.signalforge.runtime.tools.enums.ToolStatus.FAILED) {
                 if (call.name().equals(failedTool) && call.arguments().equals(failedArguments)) {
                     throw new AgentExecutionException("Tool '" + call.name()
@@ -60,6 +85,8 @@ public class AgentToolLoopService {
             request = request
                     .appendAssistantToolCall(call)
                     .appendToolResult(toolCallId, toolResultContent(result));
+            if (news) request = new ChatModelRequest(request.messages(), java.util.List.of(),
+                    com.signalforge.runtime.llm.ToolChoice.AUTO);
         }
         throw new AgentExecutionException(
                 "Agent exceeded maximum tool-call iterations: " + maxIterations);
