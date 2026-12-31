@@ -24,7 +24,8 @@ class AgentRuntimeApplicationTests {
     void executesRegisteredAgentThroughRuntime() {
         AgentExecutionRequest request = new AgentExecutionRequest(
                 UUID.randomUUID(), "research", UUID.randomUUID(),
-                "Find evidence about SignalForge orchestration.", Map.of());
+                "Find evidence about SignalForge orchestration.",
+                Map.of("documentText", "SignalForge coordinates agent execution."));
 
         AgentExecutionResult result = executionService.execute(request);
 
