@@ -145,15 +145,16 @@ class AgentStagesIntegrationTests {
     }
 
     @Test
-    void writingWithoutVerifiedClaimsFailsBeforeModelOrMemoryAccess() {
+    void writingWithoutVerifiedClaimsFailsBeforeModelOrMemoryAccess() throws Exception {
         UUID executionId = UUID.randomUUID();
-        assertThatThrownBy(() -> mvc.perform(post("/agents/execute")
+        mvc.perform(post("/agents/execute")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of(
                         "missionId", UUID.randomUUID(), "executionId", executionId,
                         "agentType", "writing", "input", "Write a draft",
-                        "variables", Map.of("researchOutput", RESEARCH))))))
-                .hasRootCauseMessage("writing requires nonblank verifiedClaims");
+                        "variables", Map.of("researchOutput", RESEARCH)))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("writing requires nonblank verifiedClaims"));
         assertThat(history).extracting(AgentExecutionRecord::status)
                 .containsExactly(ExecutionStatus.STARTED, ExecutionStatus.FAILED);
         assertThat(records.get(executionId).error()).contains("verifiedClaims");

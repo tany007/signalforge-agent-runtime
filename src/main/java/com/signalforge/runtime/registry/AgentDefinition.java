@@ -21,7 +21,7 @@ public interface AgentDefinition {
 
     default void requireText(Object value, String field) {
         if (!(value instanceof String text) || text.isBlank()) {
-            throw new IllegalArgumentException(id() + " requires nonblank " + field);
+            throw new AgentInputValidationException(id() + " requires nonblank " + field);
         }
     }
 
