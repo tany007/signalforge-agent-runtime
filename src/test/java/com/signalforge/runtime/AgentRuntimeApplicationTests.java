@@ -14,6 +14,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@org.springframework.test.context.ActiveProfiles("test")
 @SpringBootTest(properties = {
         "signalforge.execution-store=in-memory",
         "signalforge.llm.provider=stub"
@@ -35,6 +36,27 @@ class AgentRuntimeApplicationTests {
         assertThat(result.status().name()).isEqualTo("COMPLETED");
         assertThat(result.output()).contains("SignalForge research agent");
         assertThat(result.output()).contains("Find evidence about SignalForge orchestration.");
+    }
+
+    @Test
+    void stubCompletesDocumentWorkflowWithLabeledFactCheck() {
+        UUID missionId = UUID.randomUUID();
+        var research = executionService.execute(new AgentExecutionRequest(
+                missionId, "RESEARCH", UUID.randomUUID(), "Summarize the document.",
+                Map.of("documentText", "SignalForge coordinates agent execution.")));
+        var factCheck = executionService.execute(new AgentExecutionRequest(
+                missionId, "FACT_CHECK", UUID.randomUUID(), "Check the findings.",
+                Map.of("researchOutput", research.output())));
+
+        assertThat(factCheck.status().name()).isEqualTo("COMPLETED");
+        assertThat(factCheck.output()).isEqualTo(
+                "UNVERIFIABLE: Stub mode does not assess claims against evidence.");
+
+        var writing = executionService.execute(new AgentExecutionRequest(
+                missionId, "WRITING", UUID.randomUUID(), "Write a draft.",
+                Map.of("researchOutput", research.output(), "verifiedClaims", factCheck.output())));
+        assertThat(writing.status().name()).isEqualTo("COMPLETED");
+        assertThat(writing.output()).contains(factCheck.output());
     }
 
     @Test
