@@ -2,13 +2,13 @@
 package com.signalforge.runtime.store;
 
 import com.signalforge.runtime.execution.ExecutionStatus;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.jdbc.Sql;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "signalforge.execution-store=jdbc",
         "spring.sql.init.mode=never"
 })
+@Sql(scripts = "classpath:schema-postgresql.sql")
 class JdbcExecutionStorePostgresIntegrationTests {
 
     @Container
@@ -45,28 +46,6 @@ class JdbcExecutionStorePostgresIntegrationTests {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-
-    @BeforeEach
-    void createSchema() {
-        jdbcTemplate.execute("""
-            CREATE TABLE IF NOT EXISTS agent_execution (
-                execution_id VARCHAR(36) PRIMARY KEY,
-                mission_id VARCHAR(36) NOT NULL,
-                workflow_id VARCHAR(255),
-                stage VARCHAR(100) NOT NULL,
-                agent_name VARCHAR(255) NOT NULL,
-                model VARCHAR(255),
-                provider VARCHAR(255),
-                model_call_duration_ms BIGINT,
-                start_time TIMESTAMP WITH TIME ZONE NOT NULL,
-                end_time TIMESTAMP WITH TIME ZONE,
-                input_tokens BIGINT NOT NULL,
-                output_tokens BIGINT NOT NULL,
-                status VARCHAR(32) NOT NULL,
-                error_message VARCHAR(4000)
-            )
-            """);
-    }
 
     @Test
     void savesAndPersistsRecordToPostgres() {
@@ -93,7 +72,7 @@ class JdbcExecutionStorePostgresIntegrationTests {
 
         // Verify the record was actually persisted
         Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM agent_execution WHERE execution_id = ?",
+                "SELECT COUNT(*) FROM agent_execution WHERE execution_id = ?::uuid",
                 Integer.class,
                 executionId.toString());
 
@@ -105,7 +84,7 @@ class JdbcExecutionStorePostgresIntegrationTests {
                 SELECT execution_id, mission_id, workflow_id, stage, agent_name, model,
                        start_time, end_time, input_tokens, output_tokens, status, error_message
                 FROM agent_execution
-                WHERE execution_id = ?
+                WHERE execution_id = ?::uuid
                 """,
                 (rs, rowNum) -> new AgentExecutionRecord(
                         UUID.fromString(rs.getString("execution_id")),
@@ -176,7 +155,7 @@ class JdbcExecutionStorePostgresIntegrationTests {
 
         // Verify only one record exists (not duplicated)
         Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM agent_execution WHERE execution_id = ?",
+                "SELECT COUNT(*) FROM agent_execution WHERE execution_id = ?::uuid",
                 Integer.class,
                 executionId.toString());
 
@@ -184,7 +163,7 @@ class JdbcExecutionStorePostgresIntegrationTests {
 
         // Verify the record was updated, not inserted
         Long outputTokens = jdbcTemplate.queryForObject(
-                "SELECT output_tokens FROM agent_execution WHERE execution_id = ?",
+                "SELECT output_tokens FROM agent_execution WHERE execution_id = ?::uuid",
                 Long.class,
                 executionId.toString());
 

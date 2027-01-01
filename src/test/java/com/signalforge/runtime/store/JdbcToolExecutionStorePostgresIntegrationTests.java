@@ -1,13 +1,14 @@
 package com.signalforge.runtime.store;
 
 import com.signalforge.runtime.execution.ExecutionStatus;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.context.jdbc.Sql;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -24,6 +25,7 @@ import static org.assertj.core.api.Assertions.within;
         "signalforge.execution-store=jdbc",
         "spring.sql.init.mode=never"
 })
+@Sql(scripts = "classpath:schema-postgresql.sql")
 class JdbcToolExecutionStorePostgresIntegrationTests {
 
     @Container
@@ -46,27 +48,19 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    @BeforeEach
-    void createSchema() {
-        jdbcTemplate.execute("""
-                CREATE TABLE IF NOT EXISTS tool_execution (
-                    tool_execution_id VARCHAR(36) PRIMARY KEY,
-                    agent_execution_id VARCHAR(36) NOT NULL,
-                    mission_id VARCHAR(36) NOT NULL,
-                    tool_name VARCHAR(255) NOT NULL,
-                    start_time TIMESTAMP WITH TIME ZONE NOT NULL,
-                    end_time TIMESTAMP WITH TIME ZONE,
-                    status VARCHAR(32) NOT NULL,
-                    error_message VARCHAR(4000)
-                )
-                """);
+    private void insertParentAgentExecution(UUID executionId, UUID missionId) {
+        jdbcTemplate.update(
+                "INSERT INTO agent_execution (execution_id, mission_id, stage, agent_name, start_time, status, input_tokens, output_tokens) " +
+                "VALUES (?::uuid, ?::uuid, 'RESEARCH', 'research', now(), 'STARTED', 0, 0)",
+                executionId.toString(),
+                missionId.toString());
     }
-
     @Test
     void savesAndPersistsToolExecutionToPostgres() {
         UUID toolExecutionId = UUID.randomUUID();
         UUID agentExecutionId = UUID.randomUUID();
         UUID missionId = UUID.randomUUID();
+        insertParentAgentExecution(agentExecutionId, missionId);
         Instant startTime = Instant.now();
         Instant endTime = Instant.now();
 
@@ -84,7 +78,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
 
         // Verify the record was actually persisted
         Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM tool_execution WHERE tool_execution_id = ?",
+                "SELECT COUNT(*) FROM tool_execution WHERE tool_execution_id = ?::uuid",
                 Integer.class,
                 toolExecutionId.toString());
 
@@ -94,9 +88,9 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
         ToolExecutionRecord persisted = jdbcTemplate.queryForObject(
                 """
                 SELECT tool_execution_id, agent_execution_id, mission_id, tool_name,
-                       start_time, end_time, status, error_message
+                       start_time, end_time, status, error
                 FROM tool_execution
-                WHERE tool_execution_id = ?
+                WHERE tool_execution_id = ?::uuid
                 """,
                 (rs, rowNum) -> new ToolExecutionRecord(
                         UUID.fromString(rs.getString("tool_execution_id")),
@@ -106,7 +100,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
                         rs.getTimestamp("start_time").toInstant(),
                         rs.getTimestamp("end_time") != null ? rs.getTimestamp("end_time").toInstant() : null,
                         ExecutionStatus.valueOf(rs.getString("status")),
-                        rs.getString("error_message")
+                        rs.getString("error")
                 ),
                 toolExecutionId.toString());
 
@@ -123,6 +117,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
         UUID toolExecutionId = UUID.randomUUID();
         UUID agentExecutionId = UUID.randomUUID();
         UUID missionId = UUID.randomUUID();
+        insertParentAgentExecution(agentExecutionId, missionId);
         Instant startTime = Instant.now();
         Instant endTime = Instant.now();
         String errorMessage = "Tool execution failed: resource not found";
@@ -141,7 +136,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
 
         // Verify error message was persisted
         String persistedError = jdbcTemplate.queryForObject(
-                "SELECT error_message FROM tool_execution WHERE tool_execution_id = ?",
+                "SELECT error FROM tool_execution WHERE tool_execution_id = ?::uuid",
                 String.class,
                 toolExecutionId.toString());
 
@@ -153,6 +148,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
         UUID toolExecutionId = UUID.randomUUID();
         UUID agentExecutionId = UUID.randomUUID();
         UUID missionId = UUID.randomUUID();
+        insertParentAgentExecution(agentExecutionId, missionId);
         Instant startTime = Instant.now();
 
         ToolExecutionRecord record = new ToolExecutionRecord(
@@ -171,9 +167,9 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
         ToolExecutionRecord persisted = jdbcTemplate.queryForObject(
                 """
                 SELECT tool_execution_id, agent_execution_id, mission_id, tool_name,
-                       start_time, end_time, status, error_message
+                       start_time, end_time, status, error
                 FROM tool_execution
-                WHERE tool_execution_id = ?
+                WHERE tool_execution_id = ?::uuid
                 """,
                 (rs, rowNum) -> new ToolExecutionRecord(
                         UUID.fromString(rs.getString("tool_execution_id")),
@@ -183,7 +179,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
                         rs.getTimestamp("start_time").toInstant(),
                         rs.getTimestamp("end_time") != null ? rs.getTimestamp("end_time").toInstant() : null,
                         ExecutionStatus.valueOf(rs.getString("status")),
-                        rs.getString("error_message")
+                        rs.getString("error")
                 ),
                 toolExecutionId.toString());
 
@@ -196,6 +192,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
         UUID toolExecutionId = UUID.randomUUID();
         UUID agentExecutionId = UUID.randomUUID();
         UUID missionId = UUID.randomUUID();
+        insertParentAgentExecution(agentExecutionId, missionId);
         Instant startTime = Instant.now();
 
         // Insert initial record with STARTED status
@@ -213,7 +210,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
 
         // Verify initial state
         Integer countAfterInsert = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM tool_execution WHERE tool_execution_id = ?",
+                "SELECT COUNT(*) FROM tool_execution WHERE tool_execution_id = ?::uuid",
                 Integer.class,
                 toolExecutionId.toString());
 
@@ -235,7 +232,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
 
         // Verify only one record exists (not duplicated)
         Integer countAfterUpdate = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM tool_execution WHERE tool_execution_id = ?",
+                "SELECT COUNT(*) FROM tool_execution WHERE tool_execution_id = ?::uuid",
                 Integer.class,
                 toolExecutionId.toString());
 
@@ -245,9 +242,9 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
         ToolExecutionRecord persisted = jdbcTemplate.queryForObject(
                 """
                 SELECT tool_execution_id, agent_execution_id, mission_id, tool_name,
-                       start_time, end_time, status, error_message
+                       start_time, end_time, status, error
                 FROM tool_execution
-                WHERE tool_execution_id = ?
+                WHERE tool_execution_id = ?::uuid
                 """,
                 (rs, rowNum) -> new ToolExecutionRecord(
                         UUID.fromString(rs.getString("tool_execution_id")),
@@ -257,7 +254,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
                         rs.getTimestamp("start_time").toInstant(),
                         rs.getTimestamp("end_time") != null ? rs.getTimestamp("end_time").toInstant() : null,
                         ExecutionStatus.valueOf(rs.getString("status")),
-                        rs.getString("error_message")
+                        rs.getString("error")
                 ),
                 toolExecutionId.toString());
 
