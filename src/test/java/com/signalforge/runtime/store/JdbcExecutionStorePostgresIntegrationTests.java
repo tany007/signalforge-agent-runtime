@@ -72,9 +72,9 @@ class JdbcExecutionStorePostgresIntegrationTests {
 
         // Verify the record was actually persisted
         Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM agent_execution WHERE execution_id = ?::uuid",
+                "SELECT COUNT(*) FROM agent_execution WHERE execution_id = ?",
                 Integer.class,
-                executionId.toString());
+                executionId);
 
         assertThat(count).isEqualTo(1);
 
@@ -84,7 +84,7 @@ class JdbcExecutionStorePostgresIntegrationTests {
                 SELECT execution_id, mission_id, workflow_id, stage, agent_name, model,
                        start_time, end_time, input_tokens, output_tokens, status, error_message
                 FROM agent_execution
-                WHERE execution_id = ?::uuid
+                WHERE execution_id = ?
                 """,
                 (rs, rowNum) -> new AgentExecutionRecord(
                         UUID.fromString(rs.getString("execution_id")),
@@ -100,7 +100,7 @@ class JdbcExecutionStorePostgresIntegrationTests {
                         ExecutionStatus.valueOf(rs.getString("status")),
                         rs.getString("error_message")
                 ),
-                executionId.toString());
+                executionId);
 
         assertThat(persisted).isNotNull();
         assertThat(persisted.executionId()).isEqualTo(executionId);
@@ -155,17 +155,17 @@ class JdbcExecutionStorePostgresIntegrationTests {
 
         // Verify only one record exists (not duplicated)
         Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM agent_execution WHERE execution_id = ?::uuid",
+                "SELECT COUNT(*) FROM agent_execution WHERE execution_id = ?",
                 Integer.class,
-                executionId.toString());
+                executionId);
 
         assertThat(count).isEqualTo(1);
 
         // Verify the record was updated, not inserted
         Long outputTokens = jdbcTemplate.queryForObject(
-                "SELECT output_tokens FROM agent_execution WHERE execution_id = ?::uuid",
+                "SELECT output_tokens FROM agent_execution WHERE execution_id = ?",
                 Long.class,
-                executionId.toString());
+                executionId);
 
         assertThat(outputTokens).isEqualTo(150);
     }

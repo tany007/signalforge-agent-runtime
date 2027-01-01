@@ -8,7 +8,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.jdbc.Sql;
-import org.springframework.test.context.jdbc.Sql;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -78,9 +77,9 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
 
         // Verify the record was actually persisted
         Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM tool_execution WHERE tool_execution_id = ?::uuid",
+                "SELECT COUNT(*) FROM tool_execution WHERE tool_execution_id = ?",
                 Integer.class,
-                toolExecutionId.toString());
+                toolExecutionId);
 
         assertThat(count).isEqualTo(1);
 
@@ -90,7 +89,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
                 SELECT tool_execution_id, agent_execution_id, mission_id, tool_name,
                        start_time, end_time, status, error
                 FROM tool_execution
-                WHERE tool_execution_id = ?::uuid
+                WHERE tool_execution_id = ?
                 """,
                 (rs, rowNum) -> new ToolExecutionRecord(
                         UUID.fromString(rs.getString("tool_execution_id")),
@@ -102,7 +101,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
                         ExecutionStatus.valueOf(rs.getString("status")),
                         rs.getString("error")
                 ),
-                toolExecutionId.toString());
+                toolExecutionId);
 
         assertThat(persisted).isNotNull();
         assertThat(persisted.toolExecutionId()).isEqualTo(toolExecutionId);
@@ -136,9 +135,9 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
 
         // Verify error message was persisted
         String persistedError = jdbcTemplate.queryForObject(
-                "SELECT error FROM tool_execution WHERE tool_execution_id = ?::uuid",
+                "SELECT error FROM tool_execution WHERE tool_execution_id = ?",
                 String.class,
-                toolExecutionId.toString());
+                toolExecutionId);
 
         assertThat(persistedError).isEqualTo(errorMessage);
     }
@@ -169,7 +168,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
                 SELECT tool_execution_id, agent_execution_id, mission_id, tool_name,
                        start_time, end_time, status, error
                 FROM tool_execution
-                WHERE tool_execution_id = ?::uuid
+                WHERE tool_execution_id = ?
                 """,
                 (rs, rowNum) -> new ToolExecutionRecord(
                         UUID.fromString(rs.getString("tool_execution_id")),
@@ -181,7 +180,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
                         ExecutionStatus.valueOf(rs.getString("status")),
                         rs.getString("error")
                 ),
-                toolExecutionId.toString());
+                toolExecutionId);
 
         assertThat(persisted.endTime()).isNull();
         assertThat(persisted.status()).isEqualTo(ExecutionStatus.STARTED);
@@ -210,9 +209,9 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
 
         // Verify initial state
         Integer countAfterInsert = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM tool_execution WHERE tool_execution_id = ?::uuid",
+                "SELECT COUNT(*) FROM tool_execution WHERE tool_execution_id = ?",
                 Integer.class,
-                toolExecutionId.toString());
+                toolExecutionId);
 
         assertThat(countAfterInsert).isEqualTo(1);
 
@@ -232,9 +231,9 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
 
         // Verify only one record exists (not duplicated)
         Integer countAfterUpdate = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM tool_execution WHERE tool_execution_id = ?::uuid",
+                "SELECT COUNT(*) FROM tool_execution WHERE tool_execution_id = ?",
                 Integer.class,
-                toolExecutionId.toString());
+                toolExecutionId);
 
         assertThat(countAfterUpdate).isEqualTo(1);
 
@@ -244,7 +243,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
                 SELECT tool_execution_id, agent_execution_id, mission_id, tool_name,
                        start_time, end_time, status, error
                 FROM tool_execution
-                WHERE tool_execution_id = ?::uuid
+                WHERE tool_execution_id = ?
                 """,
                 (rs, rowNum) -> new ToolExecutionRecord(
                         UUID.fromString(rs.getString("tool_execution_id")),
@@ -256,7 +255,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
                         ExecutionStatus.valueOf(rs.getString("status")),
                         rs.getString("error")
                 ),
-                toolExecutionId.toString());
+                toolExecutionId);
 
         assertThat(persisted.status()).isEqualTo(ExecutionStatus.COMPLETED);
         assertThat(persisted.endTime()).isNotNull();
