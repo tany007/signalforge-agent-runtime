@@ -37,7 +37,7 @@ public class AgentExecutionEngine {
             agent.validateOutput(output);
             memoryService.saveExecutionOutput(context, output);
             saveExecution(request, agent, context.telemetry(), startTime, Instant.now(), ExecutionStatus.COMPLETED, null);
-            return AgentExecutionResult.completed(request, output);
+            return AgentExecutionResult.completed(request, output, context.researchSources().text());
         } catch (RuntimeException exception) {
             saveExecution(request, agent, context.telemetry(), startTime, Instant.now(), ExecutionStatus.FAILED, exception.getMessage());
             throw exception;

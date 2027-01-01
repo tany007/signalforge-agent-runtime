@@ -9,7 +9,8 @@ public record AgentExecutionResponse(
         String agentType,
         UUID executionId,
         String status,
-        String output) {
+        String output,
+        String sources) {
 
     public static AgentExecutionResponse from(AgentExecutionResult result) {
         return new AgentExecutionResponse(
@@ -17,6 +18,7 @@ public record AgentExecutionResponse(
                 result.agentType(),
                 result.executionId(),
                 result.status().name(),
-                result.output());
+                result.output(),
+                result.sources());
     }
 }

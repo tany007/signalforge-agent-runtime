@@ -16,7 +16,6 @@ import java.util.UUID;
 @Service
 public class AgentToolLoopService {
 
-    public static final String SOURCES = "Retrieved news sources\n";
 
     private final ToolRegistry toolRegistry;
     private final ToolExecutionService toolExecutionService;
@@ -50,7 +49,8 @@ public class AgentToolLoopService {
                 if (news && (response.content() == null || response.content().isBlank())) {
                     throw new AgentExecutionException("Research returned no findings");
                 }
-                return sources == null ? response.content() : response.content() + "\n\n" + SOURCES + sources;
+                context.researchSources().set(sources);
+                return response.content();
             }
 
             ToolCall requested = response.toolCall();

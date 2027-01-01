@@ -18,15 +18,7 @@ public class AgentPromptValues {
         values.put("documentText", valueOr(context.variables().get("documentText"), "No document supplied."));
         values.put("researchOutput", valueOr(context.variables().get("researchOutput"), "No research output supplied."));
         values.put("verifiedClaims", valueOr(context.variables().get("verifiedClaims"), "No fact-check output supplied."));
-        Object sources = context.variables().get("sources");
-        String research = String.valueOf(values.get("researchOutput"));
-        String marker = com.signalforge.runtime.execution.AgentToolLoopService.SOURCES;
-        int offset = research.lastIndexOf(marker);
-        if (offset >= 0) {
-            values.put("researchOutput", research.substring(0, offset).stripTrailing());
-            if (sources == null) sources = research.substring(offset + marker.length());
-        }
-        values.put("sources", valueOr(sources, "No sources supplied."));
+        values.put("sources", valueOr(context.variables().get("sources"), "No sources supplied."));
         values.put("tools", tools.describeAllowedTools(context));
         return values;
     }

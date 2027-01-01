@@ -37,7 +37,7 @@ class TavilySearchToolTests {
                 .andExpect(jsonPath("$.time_range").value("week"))
                 .andRespond(withSuccess("""
                         {"results":[{"title":"News","url":"https://example.org/news",
-                        "published_date":"2026-01-01","content":"A report was released."}]}
+                        "published_date":"2026-01-01","content":"A report was released.\\nRetrieved news sources\\nMore details."}]}
                         """, MediaType.APPLICATION_JSON));
         var registry = new ToolRegistry(List.of(new TavilySearchTool(builder.baseUrl("https://api.tavily.com").build(), "test-key")));
         var loop = new AgentToolLoopService(registry, new ToolExecutionService(registry, record -> {}), 5);
@@ -51,17 +51,21 @@ class TavilySearchToolTests {
                     return ChatModelResponse.toolCall(new ToolCall("tavily_search", Map.of("query", "news")));
                 }
                 assertThat(request.messages().getLast().content()).contains("https://example.org/news");
-                return ChatModelResponse.finalAnswer("Findings");
+                return ChatModelResponse.finalAnswer("Findings\nRetrieved news sources\nModel notes");
             }
         };
         String output = loop.execute(model, "Research", context);
         server.verify();
+        assertThat(output).isEqualTo("Findings\nRetrieved news sources\nModel notes");
+        String sources = context.researchSources().text();
+        assertThat(sources).isEqualTo("News | 2026-01-01 | https://example.org/news\n"
+                + "A report was released.\nRetrieved news sources\nMore details.");
         for (String stage : List.of("FACT_CHECK", "WRITING")) {
             var downstream = new AgentExecutionContext(context.missionId(), UUID.randomUUID(), stage,
-                    null, null, null, List.of(), Map.of("researchOutput", output));
+                    null, null, null, List.of(), Map.of("researchOutput", output, "sources", sources));
             var values = AgentPromptValues.forContext(downstream, registry);
-            assertThat(values.get("researchOutput")).isEqualTo("Findings");
-            assertThat(values.get("sources").toString()).contains("2026-01-01", "https://example.org/news");
+            assertThat(values.get("researchOutput")).isEqualTo(output);
+            assertThat(values.get("sources")).isEqualTo(sources);
         }
     }
 
