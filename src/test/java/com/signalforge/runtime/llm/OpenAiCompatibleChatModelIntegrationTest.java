@@ -7,6 +7,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -21,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "signalforge.llm.provider=openai-compatible",
         "signalforge.llm.model=gpt-4o-mini"
 })
+@ActiveProfiles("test")
 class OpenAiCompatibleChatModelIntegrationTest {
 
     private static final String TOOL_CALL_RESPONSE = """
