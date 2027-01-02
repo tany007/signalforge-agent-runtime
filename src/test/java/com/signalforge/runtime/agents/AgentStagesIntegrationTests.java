@@ -56,6 +56,7 @@ class AgentStagesIntegrationTests {
     private final Map<UUID, AgentExecutionRecord> records = new HashMap<>();
     private final List<AgentExecutionRecord> history = new ArrayList<>();
     private boolean failFactCheck;
+    private String factCheckOutput = FACT_CHECK;
 
     @BeforeEach
     void setUp() {
@@ -72,7 +73,7 @@ class AgentStagesIntegrationTests {
                 if (failFactCheck) {
                     throw new IllegalStateException("scripted model failure");
                 }
-                return FACT_CHECK;
+                return factCheckOutput;
             }
             if (prompt.startsWith("You are the SignalForge writing agent.")) {
                 return DRAFT;
@@ -117,6 +118,27 @@ class AgentStagesIntegrationTests {
                 .containsExactly(ExecutionStatus.STARTED, ExecutionStatus.COMPLETED,
                         ExecutionStatus.STARTED, ExecutionStatus.COMPLETED,
                         ExecutionStatus.STARTED, ExecutionStatus.COMPLETED);
+    }
+
+    @Test
+    void invalidFactCheckOutputFailsExecutionBeforeSavingMemory() {
+        UUID executionId = UUID.randomUUID();
+        factCheckOutput = "UNSUPPORTED: The budget is unknown.";
+        assertThatThrownBy(() -> mvc.perform(post("/agents/execute")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of(
+                                "missionId", UUID.randomUUID(), "executionId", executionId,
+                                "agentType", "factcheck", "input", "Verify findings",
+                                "variables", Map.of("researchOutput", RESEARCH))))))
+                .hasRootCauseMessage("factcheck requires a labeled assessment for each finding");
+
+        assertThat(prompts).singleElement().asString().contains(RESEARCH);
+        assertThat(records).containsOnlyKeys(executionId);
+        assertThat(records.get(executionId).error()).contains("labeled assessment");
+        assertThat(history).extracting(AgentExecutionRecord::status)
+                .containsExactly(ExecutionStatus.STARTED, ExecutionStatus.FAILED);
+        org.mockito.Mockito.verify(memory).load(any());
+        org.mockito.Mockito.verify(memory, org.mockito.Mockito.never()).saveExecutionOutput(any(), any());
     }
 
     @Test

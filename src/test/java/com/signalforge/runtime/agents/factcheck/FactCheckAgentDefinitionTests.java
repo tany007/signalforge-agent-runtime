@@ -18,6 +18,8 @@ import com.signalforge.runtime.tools.service.ToolExecutionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -29,6 +31,8 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.eq;
@@ -59,6 +63,30 @@ public class FactCheckAgentDefinitionTests {
                 tools,
                 toolLoop
         );
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "SUPPORTED: The report lists 12 missions.",
+            "CONTRADICTED: The claimed total differs from the report.",
+            "UNVERIFIABLE: The report omits the budget.",
+            "SUPPORTED: The count matches.\nUNVERIFIABLE: The budget is unknown."
+    })
+    void acceptsLabeledAssessments(String output) {
+        assertThatCode(() -> factCheckAgentDefinition.validateOutput(output))
+                .doesNotThrowAnyException();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "UNSUPPORTED: Evidence is missing.",
+            "SUPPORTED:   ",
+            "SUPPORTED: The count matches.\nThis line has no label."
+    })
+    void rejectsMalformedAssessments(String output) {
+        assertThatThrownBy(() -> factCheckAgentDefinition.validateOutput(output))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("labeled assessment");
     }
 
     @Test
@@ -225,9 +253,9 @@ public class FactCheckAgentDefinitionTests {
         }
 
         @Test
-        void modelResponseContainsSupportedAndUnsupportedAssessments() {
+        void modelResponseContainsSupportedAndUnverifiableAssessments() {
             ScriptedModel model = new ScriptedModel(
-                    "SUPPORTED: water boils at 100°C. UNSUPPORTED: the moon is made of cheese.");
+                    "SUPPORTED: water boils at 100°C.\nUNVERIFIABLE: the moon is made of cheese.");
             FactCheckAgentDefinition agent = agentWith(new StubPromptTemplateService(), model);
             AgentExecutionContext context = contextWith(
                     "Claims: water boils at 100°C. The moon is made of cheese.",
@@ -239,14 +267,14 @@ public class FactCheckAgentDefinitionTests {
 
             assertThat(result)
                     .contains("SUPPORTED")
-                    .contains("UNSUPPORTED");
+                    .contains("UNVERIFIABLE");
         }
 
         @Test
         void missingEvidenceIsHandledGracefully() {
             StubPromptTemplateService stubPrompts = new StubPromptTemplateService();
             FactCheckAgentDefinition agent = agentWith(stubPrompts, new ScriptedModel(
-                    "UNSUPPORTED: all claims lack evidence."));
+                    "UNVERIFIABLE: all claims lack evidence."));
 
             AgentExecutionContext context = new AgentExecutionContext(
                     UUID.randomUUID(), UUID.randomUUID(), "factcheck",
@@ -259,7 +287,7 @@ public class FactCheckAgentDefinitionTests {
 
             assertThat(stubPrompts.capturedVariables)
                     .containsEntry("sources", "No sources supplied.");
-            assertThat(result).contains("UNSUPPORTED");
+            assertThat(result).contains("UNVERIFIABLE");
         }
 
         // helpers
