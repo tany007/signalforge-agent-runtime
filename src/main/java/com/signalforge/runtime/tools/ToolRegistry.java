@@ -1,5 +1,7 @@
 package com.signalforge.runtime.tools;
 
+import com.signalforge.runtime.execution.AgentExecutionContext;
+import com.signalforge.runtime.tools.impl.TavilySearchTool;
 import com.signalforge.runtime.tools.exception.ToolNotFoundException;
 import org.springframework.stereotype.Component;
 
@@ -32,6 +34,26 @@ public class ToolRegistry {
         return tool;
     }
 
+    public boolean requiresNewsSearch(AgentExecutionContext context) {
+        return "RESEARCH".equalsIgnoreCase(context.agentType())
+                && context.input() != null && !context.input().isBlank()
+                && !(context.variables().get("documentText") instanceof String text && !text.isBlank());
+    }
+
+    public List<ToolDescriptor> allowedTools(AgentExecutionContext context) {
+        boolean news = requiresNewsSearch(context);
+        return descriptors().stream()
+                .filter(tool -> news == TavilySearchTool.NAME.equals(tool.name()))
+                .toList();
+    }
+
+    public String describeAllowedTools(AgentExecutionContext context) {
+        String descriptions = allowedTools(context).stream()
+                .map(tool -> tool.name() + ": " + tool.description())
+                .collect(Collectors.joining("\n"));
+        return descriptions.isBlank() ? "No tools available for this stage." : descriptions;
+    }
+
     public String describeAll() {
         return tools.stream()
                 .map(tool -> tool.name() + ": " + tool.description())
@@ -40,7 +62,7 @@ public class ToolRegistry {
 
     public List<ToolDescriptor> descriptors() {
         return tools.stream()
-                .map(tool -> new ToolDescriptor(tool.name(), tool.description()))
+                .map(tool -> new ToolDescriptor(tool.name(), tool.description(), tool.parameterSchema()))
                 .toList();
     }
 }

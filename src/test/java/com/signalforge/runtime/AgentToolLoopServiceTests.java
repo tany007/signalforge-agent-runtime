@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AgentToolLoopServiceTests {
 
@@ -43,6 +44,29 @@ class AgentToolLoopServiceTests {
         assertThat(store.records).singleElement();
     }
 
+    @Test
+    void repeatedInvalidDocumentCallsFailWithUsefulError() {
+        RecordingStore store = new RecordingStore();
+        ToolRegistry registry = new ToolRegistry(List.of(new DocumentTool()));
+        AgentToolLoopService loop = new AgentToolLoopService(
+                registry, new ToolExecutionService(registry, store), 5);
+        AgentExecutionContext context = new AgentExecutionContext(
+                UUID.randomUUID(), UUID.randomUUID(), "research",
+                null, null, null, List.of(), Map.of());
+        ChatModel model = new ChatModel() {
+            public String complete(String prompt) { return prompt; }
+            public ChatModelResponse complete(ChatModelRequest request) {
+                return ChatModelResponse.toolCall(new ToolCall("document", Map.of()));
+            }
+        };
+        assertThatThrownBy(() -> loop.execute(model, "Read document", context))
+                .isInstanceOf(com.signalforge.runtime.execution.AgentExecutionException.class)
+                .hasMessageContaining("repeatedly failed").hasMessageContaining("content");
+        assertThat(store.records).hasSize(2).allSatisfy(record -> {
+            assertThat(record.status()).isEqualTo(com.signalforge.runtime.execution.ExecutionStatus.FAILED);
+            assertThat(record.error()).contains("content");
+        });
+    }
     private static class ScriptedModel implements ChatModel {
 
         private final List<ChatModelRequest> requests = new ArrayList<>();

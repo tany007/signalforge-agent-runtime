@@ -20,13 +20,13 @@ public class ConfigurableChatModelFactory implements ChatModelFactory {
     public ConfigurableChatModelFactory(
             RestClient.Builder restClientBuilder,
             ObjectMapper objectMapper,
-            @Value("${signalforge.llm.provider:stub}") String provider,
+            @Value("${signalforge.llm.provider:}") String provider,
             @Value("${signalforge.llm.base-url:https://api.openai.com/v1}") String baseUrl,
             @Value("${signalforge.llm.api-key:}") String apiKey,
             @Value("${signalforge.llm.model:gpt-4o-mini}") String defaultModel) {
         this.restClientBuilder = restClientBuilder;
         this.objectMapper = objectMapper;
-        this.provider = provider != null ? provider : "stub";
+        this.provider = provider;
         this.baseUrl = baseUrl != null ? baseUrl : "https://api.openai.com/v1";
         this.apiKey = apiKey != null ? apiKey : "";
         this.defaultModel = defaultModel != null ? defaultModel : "gpt-4o-mini";
@@ -39,6 +39,12 @@ public class ConfigurableChatModelFactory implements ChatModelFactory {
             return new OpenAiCompatibleChatModel(
                     restClientBuilder, objectMapper, baseUrl, apiKey, selectedModel);
         }
-        return new FallbackChatModel(selectedModel);
+        if ("stub".equalsIgnoreCase(provider)) {
+            return new FallbackChatModel(selectedModel);
+        }
+        if ("openai-compatible".equalsIgnoreCase(provider)) {
+            throw new IllegalStateException("openai-compatible requires signalforge.llm.api-key");
+        }
+        throw new IllegalStateException("Configure signalforge.llm.provider as openai-compatible or stub");
     }
 }

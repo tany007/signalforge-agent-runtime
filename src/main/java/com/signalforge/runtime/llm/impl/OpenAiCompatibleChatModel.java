@@ -39,6 +39,12 @@ public class OpenAiCompatibleChatModel implements ChatModel {
     }
 
     @Override
+    public String provider() { return "openai-compatible"; }
+
+    @Override
+    public String modelName() { return model; }
+
+    @Override
     public String complete(String prompt) {
         ChatModelResponse response = complete(new ChatModelRequest(prompt, List.of()));
         if (response.requestsTool()) {
@@ -67,11 +73,7 @@ public class OpenAiCompatibleChatModel implements ChatModel {
                                 "function", Map.of(
                                         "name", d.name(),
                                         "description", d.description(),
-                                        "parameters", Map.of(
-                                                "type", "object",
-                                                "properties", Map.of(),
-                                                "additionalProperties", true
-                                        )
+                                        "parameters", d.parameters()
                                 )
                         ))
                         .toList();
@@ -87,6 +89,10 @@ public class OpenAiCompatibleChatModel implements ChatModel {
                     .body(String.class);
 
             JsonNode root = objectMapper.readTree(raw);
+            String responseModel = root.path("model").asText(model);
+            JsonNode usage = root.path("usage");
+            long inputTokens = usage.path("prompt_tokens").asLong(0);
+            long outputTokens = usage.path("completion_tokens").asLong(0);
             JsonNode message = root.at("/choices/0/message");
             if (message.isMissingNode() || message.isNull()) {
                 throw new ModelGatewayException("Chat model response did not contain a message");
@@ -105,7 +111,8 @@ public class OpenAiCompatibleChatModel implements ChatModel {
                 Map<String, Object> args = objectMapper.readValue(
                         argsString,
                         new TypeReference<Map<String, Object>>() {});
-                return ChatModelResponse.toolCall(new ToolCall(toolCallId, name, args));
+                return new ChatModelResponse(null, new ToolCall(toolCallId, name, args),
+                        responseModel, inputTokens, outputTokens);
             }
 
             // Otherwise parse final answer content
@@ -113,7 +120,7 @@ public class OpenAiCompatibleChatModel implements ChatModel {
             if (content == null) {
                 throw new ModelGatewayException("Chat model response did not contain message content");
             }
-            return ChatModelResponse.finalAnswer(content);
+            return new ChatModelResponse(content, null, responseModel, inputTokens, outputTokens);
         } catch (ModelGatewayException e) {
             throw e;
         } catch (Exception e) {

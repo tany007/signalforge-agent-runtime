@@ -25,7 +25,7 @@ signalforge:
     provider: openai-compatible
     model: gpt-4o-mini
     base-url: ${SIGNALFORGE_LLM_BASE_URL:https://api.openai.com/v1}
-    api-key: ${SIGNALFORGE_LLM_API_KEY}
+    api-key: ${SIGNALFORGE_LLM_API_KEY:}
 
 server:
   error:

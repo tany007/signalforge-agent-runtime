@@ -2,13 +2,13 @@
 package com.signalforge.runtime.store;
 
 import com.signalforge.runtime.execution.ExecutionStatus;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.jdbc.Sql;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "signalforge.execution-store=jdbc",
         "spring.sql.init.mode=never"
 })
+@Sql(scripts = "classpath:schema-postgresql.sql")
 class JdbcExecutionStorePostgresIntegrationTests {
 
     @Container
@@ -45,26 +46,6 @@ class JdbcExecutionStorePostgresIntegrationTests {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-
-    @BeforeEach
-    void createSchema() {
-        jdbcTemplate.execute("""
-            CREATE TABLE IF NOT EXISTS agent_execution (
-                execution_id UUID PRIMARY KEY,
-                mission_id UUID NOT NULL,
-                workflow_id VARCHAR(255),
-                stage VARCHAR(100) NOT NULL,
-                agent_name VARCHAR(255) NOT NULL,
-                model VARCHAR(255),
-                start_time TIMESTAMP WITH TIME ZONE NOT NULL,
-                end_time TIMESTAMP WITH TIME ZONE,
-                input_tokens BIGINT NOT NULL,
-                output_tokens BIGINT NOT NULL,
-                status VARCHAR(32) NOT NULL,
-                error_message VARCHAR(4000)
-            )
-            """);
-    }
 
     @Test
     void savesAndPersistsRecordToPostgres() {

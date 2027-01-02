@@ -1,13 +1,13 @@
 package com.signalforge.runtime.store;
 
 import com.signalforge.runtime.execution.ExecutionStatus;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.jdbc.Sql;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.within;
         "signalforge.execution-store=jdbc",
         "spring.sql.init.mode=never"
 })
+@Sql(scripts = "classpath:schema-postgresql.sql")
 class JdbcToolExecutionStorePostgresIntegrationTests {
 
     @Container
@@ -46,27 +47,19 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    @BeforeEach
-    void createSchema() {
-        jdbcTemplate.execute("""
-                CREATE TABLE IF NOT EXISTS tool_execution (
-                    tool_execution_id UUID PRIMARY KEY,
-                    agent_execution_id UUID NOT NULL,
-                    mission_id UUID NOT NULL,
-                    tool_name VARCHAR(255) NOT NULL,
-                    start_time TIMESTAMP WITH TIME ZONE NOT NULL,
-                    end_time TIMESTAMP WITH TIME ZONE,
-                    status VARCHAR(32) NOT NULL,
-                    error TEXT
-                )
-                """);
+    private void insertParentAgentExecution(UUID executionId, UUID missionId) {
+        jdbcTemplate.update(
+                "INSERT INTO agent_execution (execution_id, mission_id, stage, agent_name, start_time, status, input_tokens, output_tokens) " +
+                "VALUES (?::uuid, ?::uuid, 'RESEARCH', 'research', now(), 'STARTED', 0, 0)",
+                executionId.toString(),
+                missionId.toString());
     }
-
     @Test
     void savesAndPersistsToolExecutionToPostgres() {
         UUID toolExecutionId = UUID.randomUUID();
         UUID agentExecutionId = UUID.randomUUID();
         UUID missionId = UUID.randomUUID();
+        insertParentAgentExecution(agentExecutionId, missionId);
         Instant startTime = Instant.now();
         Instant endTime = Instant.now();
 
@@ -123,6 +116,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
         UUID toolExecutionId = UUID.randomUUID();
         UUID agentExecutionId = UUID.randomUUID();
         UUID missionId = UUID.randomUUID();
+        insertParentAgentExecution(agentExecutionId, missionId);
         Instant startTime = Instant.now();
         Instant endTime = Instant.now();
         String errorMessage = "Tool execution failed: resource not found";
@@ -153,6 +147,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
         UUID toolExecutionId = UUID.randomUUID();
         UUID agentExecutionId = UUID.randomUUID();
         UUID missionId = UUID.randomUUID();
+        insertParentAgentExecution(agentExecutionId, missionId);
         Instant startTime = Instant.now();
 
         ToolExecutionRecord record = new ToolExecutionRecord(
@@ -196,6 +191,7 @@ class JdbcToolExecutionStorePostgresIntegrationTests {
         UUID toolExecutionId = UUID.randomUUID();
         UUID agentExecutionId = UUID.randomUUID();
         UUID missionId = UUID.randomUUID();
+        insertParentAgentExecution(agentExecutionId, missionId);
         Instant startTime = Instant.now();
 
         // Insert initial record with STARTED status
