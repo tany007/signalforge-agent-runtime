@@ -2,6 +2,10 @@ package com.signalforge.runtime.tools.impl;
 
 import com.signalforge.runtime.agents.support.AgentPromptValues;
 import com.signalforge.runtime.execution.*;
+import com.signalforge.runtime.prompt.ClasspathPromptRepository;
+import com.signalforge.runtime.prompt.PromptTemplateService;
+import org.springframework.core.io.DefaultResourceLoader;
+import org.springframework.test.web.client.ExpectedCount;
 import com.signalforge.runtime.llm.*;
 import com.signalforge.runtime.tools.*;
 import com.signalforge.runtime.tools.impl.TavilySearchTool;
@@ -21,6 +25,8 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.*;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
@@ -31,7 +37,7 @@ class TavilySearchToolTests {
     void blankDocumentFetchesNewsAndForwardsSources() {
         var builder = RestClient.builder();
         var server = MockRestServiceServer.bindTo(builder).build();
-        server.expect(requestTo("https://api.tavily.com/search"))
+        server.expect(ExpectedCount.once(), requestTo(SEARCH_URL))
                 .andExpect(header("Authorization", "Bearer test-key"))
                 .andExpect(jsonPath("$.topic").value("news"))
                 .andExpect(jsonPath("$.time_range").value("week"))
@@ -48,8 +54,12 @@ class TavilySearchToolTests {
             public ChatModelResponse complete(ChatModelRequest request) {
                 if (request.messages().size() == 1) {
                     assertThat(request.toolChoice()).isEqualTo(ToolChoice.REQUIRED);
+                    assertThat(request.tools()).extracting(ToolDescriptor::name)
+                            .containsExactly(TavilySearchTool.NAME);
                     return ChatModelResponse.toolCall(new ToolCall("tavily_search", Map.of("query", "news")));
                 }
+                assertThat(request.tools()).isEmpty();
+                assertThat(request.toolChoice()).isEqualTo(ToolChoice.AUTO);
                 assertThat(request.messages().getLast().content()).contains("https://example.org/news");
                 return ChatModelResponse.finalAnswer("Findings\nRetrieved news sources\nModel notes");
             }
@@ -60,16 +70,51 @@ class TavilySearchToolTests {
         String sources = context.researchSources().text();
         assertThat(sources).isEqualTo("News | 2026-01-01 | https://example.org/news\n"
                 + "A report was released.\nRetrieved news sources\nMore details.");
+        var prompts = new PromptTemplateService(new ClasspathPromptRepository(new DefaultResourceLoader()));
         for (String stage : List.of("FACT_CHECK", "WRITING")) {
             var downstream = new AgentExecutionContext(context.missionId(), UUID.randomUUID(), stage,
                     null, null, null, List.of(), Map.of("researchOutput", output, "sources", sources));
             var values = AgentPromptValues.forContext(downstream, registry);
             assertThat(values.get("researchOutput")).isEqualTo(output);
             assertThat(values.get("sources")).isEqualTo(sources);
+            String template = stage.equals("FACT_CHECK") ? "factcheck" : "writing";
+            assertThat(prompts.render(template, values)).contains(output, sources);
         }
     }
 
     private static final String SEARCH_URL = "https://api.tavily.com/search";
+
+    @Test
+    void requiredSearchStopsOnServerFailure() {
+        assertRequiredSearchFailure(withServerError(), "Tavily news search failed.");
+    }
+
+    @Test
+    void requiredSearchStopsOnEmptyResults() {
+        assertRequiredSearchFailure(withSuccess("{\"results\":[]}", MediaType.APPLICATION_JSON),
+                "No usable recent news sources found.");
+    }
+
+    private static void assertRequiredSearchFailure(ResponseCreator response, String expectedError) {
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(ExpectedCount.once(), requestTo(SEARCH_URL)).andRespond(response);
+        var registry = new ToolRegistry(List.of(
+                new TavilySearchTool(builder.baseUrl("https://api.tavily.com").build(), "test-key")));
+        var loop = new AgentToolLoopService(registry, new ToolExecutionService(registry, record -> {}), 5);
+        var context = new AgentExecutionContext(UUID.randomUUID(), UUID.randomUUID(), "RESEARCH",
+                "Recent news", null, null, null, List.of(), Map.of());
+        ChatModel model = mock(ChatModel.class);
+        when(model.complete(any(ChatModelRequest.class))).thenReturn(ChatModelResponse.toolCall(
+                new ToolCall(TavilySearchTool.NAME, Map.of("query", "news"))));
+
+        assertThatThrownBy(() -> loop.execute(model, "Research", context))
+                .isInstanceOf(AgentExecutionException.class)
+                .hasMessage(expectedError);
+        verify(model, times(1)).complete(any(ChatModelRequest.class));
+        assertThat(context.researchSources().text()).isNull();
+        server.verify();
+    }
 
     @Test
     void returnsOnlyUsableSourcesWithMetadata() {
